@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v55</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v56</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -150,9 +150,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=55"></script>
-<script src="nucleo.js?v=55"></script>
-<script src="detector.js?v=55"></script>
+<script src="nativo.js?v=56"></script>
+<script src="nucleo.js?v=56"></script>
+<script src="detector.js?v=56"></script>
 <script>
 (function(){
   'use strict';
@@ -370,6 +370,7 @@
         whatsappAcceso: () => !!(config.leerWhatsapp && config.codigo && config.sistema),
         whatsappPendientes: async () => { const r = await pedirWa('GET', 'chats'); return r.chats || []; },
         whatsappResponder: async (c, t) => pedirWa('POST', 'responder', { chat: c, texto: t }).catch(() => ({ error: 'red' })),
+        whatsappNuevo: async (a, t) => pedirWa('POST', 'nuevo', { a, texto: t }).catch(() => ({ error: 'red' })),
         estilo: () => config.estilo || '',
         ...(typeof MorsisNativo.radio === 'function' ? {
           radio: (url, nombre) => MorsisNativo.radio(url, nombre), pararRadio: () => MorsisNativo.pararRadio(), radioSonando: () => MorsisNativo.radioSonando(),
@@ -860,7 +861,7 @@
       }catch(_){ msg.textContent = 'No pude buscar la ciudad (¿sin internet?).'; return; }
     }
     config.clave = $('a-clave').value.trim(); config.nombre = $('a-nombre').value.trim();
-    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.puenteWhatsapp = $('a-puentewa').checked; if (config.puenteWhatsapp){ config.leerWhatsapp = false; config.manosLibres = false; config.avisos = false; if (NATIVO) MorsisNativo.escucharPalabra(false); try{ pintarModo(); }catch(_){} } config.estilo = $('a-estilo').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
+    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.puenteWhatsapp = $('a-puentewa').checked; if (config.puenteWhatsapp){ config.leerWhatsapp = false; config.manosLibres = false; config.avisos = false; if (NATIVO){ MorsisNativo.escucharPalabra(false); try{ MorsisNativo.contactos('permiso'); }catch(_){} } try{ pintarModo(); }catch(_){} } config.estilo = $('a-estilo').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
     guardarConfig(); aplicarPantalla(); pintarModo(); dlg.close(); iniciarFondo();
     mensaje('ia', config.clave ? 'Listo, guardé tus ajustes.' : 'Guardé tus ajustes, pero todavía falta la clave de Google.');
   });

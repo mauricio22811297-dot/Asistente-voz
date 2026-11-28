@@ -503,3 +503,17 @@ test('WhatsApp: leer y contestar como el dueño, solo con un sí', async () => {
   assert.deepEqual(mandados, [['Juan Plomero', 'Sí, tengo. Te los aparto.']]);
   assert.equal((await r('qué mensajes tengo')).texto, 'No tenés mensajes nuevos de WhatsApp.');
 });
+
+test('WhatsApp nuevo por el celu puente', async () => {
+  const N = require('../nucleo.js');
+  const pedidos = [];
+  const celular = { musica: () => ({}), media: () => ({}), contactos: () => [], llamar: () => ({}), whatsapp: () => ({ error: 'sin_whatsapp' }), eventos: () => [], crearEvento: () => ({}),
+    whatsappAcceso: () => true, whatsappPendientes: () => [], estilo: () => '', whatsappResponder: () => ({}),
+    whatsappNuevo: async (a, t) => { pedidos.push([a, t]); return { ok: true, contacto: 'Nicolás' }; } };
+  const h = N.crearHerramientas({ celular, ahora: () => new Date(), pedirJSON: async () => null, listas: N.crearListas({}), temporizadores: { poner() {}, cancelarTodos() { return 0; } }, config: {} });
+  const r = await h.find(x => x.nombre === 'mandar_whatsapp').ejecutar({ a: 'Nico', mensaje: 'Paso a las 8' });
+  assert.equal(r.pregunta, '¿Le mando a Nico por WhatsApp: «Paso a las 8»?');
+  assert.equal(pedidos.length, 0);
+  assert.equal((await N.respuestaRapida('sí', h)).texto, 'Listo: en tu celu te apareció el mensaje para Nicolás. Tocalo y dale enviar.');
+  assert.deepEqual(pedidos, [['Nico', 'Paso a las 8']]);
+});

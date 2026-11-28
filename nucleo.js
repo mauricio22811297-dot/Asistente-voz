@@ -615,6 +615,15 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
       if (cel.texto) return cel;
       if (cel.ejecutar) {
         const p = cel.ejecutar;
+        if (p.tipo === 'nuevo') {
+          const r = await c.whatsappNuevo(p.a, p.mensaje);
+          if (r && r.ok) return { texto: `Listo: en tu celu te apareció el mensaje para ${r.contacto || p.nombre}. Tocalo y dale enviar.` };
+          return { texto: r && r.error === 'sin_contacto' ? `No encontré a ${p.nombre} en los contactos de tu celu.`
+            : r && r.error === 'permiso_contactos' ? 'En tu celu falta el permiso de contactos para Morsis: abrí Morsis ahí y aceptalo.'
+            : r && r.error === 'numero' ? `No entiendo el número de ${r.contacto || p.nombre} en tus contactos.`
+            : r && r.error === 'sin_puente' ? 'Tu celu no está conectado: fijate que tenga internet y Morsis en modo puente.'
+            : 'No pude prepararlo en tu celu. Probá de nuevo.' };
+        }
         if (p.tipo === 'responder') {
           const r = await c.whatsappResponder(p.chat, p.mensaje);
           if (r && r.ok) return { texto: `Listo, le contesté a ${p.nombre}.` };
@@ -839,10 +848,17 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
         declaracion: { name: 'mandar_whatsapp', description: 'Prepara un WhatsApp para un contacto del celular (por nombre) o un número. Primero pregunta si lo manda: decile esa pregunta al usuario tal cual. Después se abre WhatsApp con el mensaje escrito y el usuario toca enviar.',
           parameters: { type: 'object', properties: { a: { type: 'string', description: 'Nombre del contacto o número.' }, mensaje: { type: 'string', description: 'El texto del mensaje, bien escrito.' } }, required: ['a', 'mensaje'] } },
         ejecutar: async args => {
-          const p = buscarPersona(args && args.a);
-          if (p.error) return p;
           const mensaje = String((args && args.mensaje) || '').trim().slice(0, 1000);
           if (!mensaje) return { error: 'Falta qué decirle.' };
+          // Con el celu puente (el WhatsApp está en el celu del dueño): se busca el contacto allá
+          if (celular.whatsappNuevo && celular.whatsappAcceso && (await celular.whatsappAcceso())) {
+            const a = String((args && args.a) || '').trim().slice(0, 80);
+            if (!a) return { error: 'Falta a quién.' };
+            estado.pendiente = { tipo: 'nuevo', nombre: a, a, mensaje, hasta: Date.now() + 90000 };
+            return { pregunta: `¿Le mando a ${a} por WhatsApp: «${mensaje}»?` };
+          }
+          const p = buscarPersona(args && args.a);
+          if (p.error) return p;
           estado.pendiente = { tipo: 'whatsapp', nombre: p.nombre, numero: p.numero, mensaje, hasta: Date.now() + 60000 };
           return { pregunta: `¿Le mando a ${p.nombre} por WhatsApp: «${mensaje}»?` };
         }

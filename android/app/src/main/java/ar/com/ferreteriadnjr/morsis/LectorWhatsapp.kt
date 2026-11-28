@@ -128,13 +128,49 @@ class LectorWhatsapp : NotificationListenerService() {
                     val lista = r.optJSONArray("responder") ?: JSONArray()
                     for (i in 0 until lista.length()) {
                         val item = lista.getJSONObject(i)
-                        val res = JSONObject(responder(this, item.optString("chat"), item.optString("texto")))
-                        pedir("POST", "/api/morsis/wa/resultado", JSONObject().put("id", item.optInt("id")).put("ok", res.optBoolean("ok")).put("error", res.optString("error")))
+                        val res = JSONObject(if (item.optString("tipo") == "nuevo") mensajeNuevo(item.optString("a"), item.optString("texto"))
+                                             else responder(this, item.optString("chat"), item.optString("texto")))
+                        pedir("POST", "/api/morsis/wa/resultado", JSONObject().put("id", item.optInt("id")).put("ok", res.optBoolean("ok"))
+                            .put("error", res.optString("error")).put("contacto", res.optString("contacto")))
                     }
                 } catch (_: Exception) { try { Thread.sleep(5_000) } catch (_: Exception) { } }
             }
         }
     }
+    /**
+     * Mensaje NUEVO a un contacto de este celu: WhatsApp no deja que otra app lo mande sola, así que se deja un aviso
+     * "Mensaje para Nico — tocá para enviar" que abre el chat con el texto ya escrito.
+     */
+    private fun mensajeNuevo(a: String, texto: String): String {
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return JSONObject().put("error", "permiso_contactos").toString()
+        val q = Palabra.normal(a)
+        var mejor: Triple<String, String, Double>? = null
+        contentResolver.query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val nombre = c.getString(0) ?: continue; val numero = c.getString(1) ?: continue
+                val p = Contactos.puntaje(q, Palabra.normal(nombre))
+                if (p >= 0.6 && (mejor == null || p > mejor!!.third)) mejor = Triple(nombre, numero, p)
+            }
+        }
+        val m = mejor ?: return JSONObject().put("error", "sin_contacto").toString()
+        val n = Contactos.internacional(m.second) ?: return JSONObject().put("error", "numero").put("contacto", m.first).toString()
+        val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { try { packageManager.getPackageInfo(it, 0); true } catch (_: Exception) { false } }
+        val abrir = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$n?text=" + android.net.Uri.encode(texto))).apply { if (pkg != null) setPackage(pkg) }
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(this, n.hashCode(), abrir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.createNotificationChannel(android.app.NotificationChannel("morsis_wa", "Mensajes de Morsis para enviar", android.app.NotificationManager.IMPORTANCE_HIGH))
+        val aviso = Notification.Builder(this, "morsis_wa")
+            .setSmallIcon(android.R.drawable.ic_menu_send)
+            .setContentTitle("Mensaje para " + m.first + ": tocá para enviar")
+            .setContentText(texto).setStyle(Notification.BigTextStyle().bigText(texto))
+            .setContentIntent(pi).setAutoCancel(true).build()
+        nm.notify(n.hashCode(), aviso)
+        return JSONObject().put("ok", true).put("contacto", m.first).toString()
+    }
+
     override fun onListenerDisconnected() { conectado = false; instancia = null }
     override fun onDestroy() { conectado = false; super.onDestroy() }
 
