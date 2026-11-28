@@ -464,3 +464,15 @@ test('radio: buscar, poner y apagar', async () => {
   await r('poné radio mitre');
   assert.equal((await r('apagá la radio')).texto, 'Listo, apagué la radio.');
 });
+
+test('radio: también con "poner", "pon", "escuchar"', async () => {
+  const N = require('../nucleo.js');
+  let sonando = '';
+  const celular = { radio: (u, n) => { sonando = n; }, pararRadio: () => { sonando = ''; }, radioSonando: () => sonando, media: () => ({ ok: true }),
+    buscarRadio: async q => ({ nombre: 'Radio ' + q, url: 'https://x' }), musica: q => ({ ok: true, app: 'Spotify' }), contactos: () => [], llamar: () => ({}), whatsapp: () => ({}), eventos: () => [], crearEvento: () => ({}) };
+  const h = N.crearHerramientas({ celular, ahora: () => new Date(), pedirJSON: async () => null, listas: N.crearListas({}), temporizadores: { poner() {}, cancelarTodos() { return 0; } }, config: {} });
+  for (const q of ['poner radio mitre', 'pon la radio mitre', 'escuchar radio mitre', 'radio mitre', 'poné la radio mitre'])
+    assert.equal((await N.respuestaRapida(q, h)).texto, 'Pongo Radio mitre.', q);
+  assert.equal((await N.respuestaRapida('poner música de los redondos', h)).texto, 'Pongo los redondos en Spotify.');
+  assert.equal((await N.respuestaRapida('cerrar la radio', h)).texto, 'Listo, apagué la radio.');
+});

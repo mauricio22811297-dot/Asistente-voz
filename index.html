@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v50</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v51</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -140,9 +140,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=50"></script>
-<script src="nucleo.js?v=50"></script>
-<script src="detector.js?v=50"></script>
+<script src="nativo.js?v=51"></script>
+<script src="nucleo.js?v=51"></script>
+<script src="detector.js?v=51"></script>
 <script>
 (function(){
   'use strict';
@@ -381,6 +381,7 @@
       const textos = { pensando: '🤖 Pensando…', redactando: '🤖 Armando la respuesta…', 'herramienta:clima': '🌤️ Consultando el clima…',
         'herramienta:fecha_y_hora': '🕒 Mirando la hora…', 'herramienta:poner_temporizador': '⏱️ Poniendo el temporizador…', 'herramienta:transito': '🚗 Mirando el tránsito…', 'herramienta:tiempo_de_viaje': '🚗 Calculando el viaje…', 'herramienta:dolar': '💵 Mirando el dólar…', 'herramienta:calcular': '🧮 Haciendo la cuenta…', 'herramienta:precio_final': '🧮 Calculando el precio…', 'herramienta:poner_recordatorio': '⏰ Anotando el recordatorio…', 'herramienta:feriados': '📅 Mirando los feriados…', 'herramienta:rios': '🌊 Mirando los ríos…', 'herramienta:buscar_en_internet': '🔎 Buscando en internet…', 'herramienta:pesca': '🎣 Mirando cómo está para pescar…', 'herramienta:poner_musica': '🎵 Poniendo música…', 'herramienta:poner_radio': '📻 Buscando la radio…', 'herramienta:llamar': '📞 Buscando el contacto…', 'herramienta:mandar_whatsapp': '💬 Preparando el WhatsApp…', 'herramienta:ver_calendario': '📅 Mirando el calendario…', 'herramienta:agendar': '📅 Anotando en el calendario…' };
       estado.textContent = textos[paso] || (paso.startsWith('herramienta:') ? '⚙️ Consultando…' : '🤖 Pensando…');
+      if (paso.startsWith('herramienta:')) anotar('usa ' + paso.slice(12));
     } });
 
   // ------------------------------------------------ micrófono (se toca, se habla, se envía solo al terminar)

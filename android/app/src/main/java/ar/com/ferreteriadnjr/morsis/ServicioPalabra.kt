@@ -143,12 +143,15 @@ class ServicioPalabra : Service(), RecognitionListener {
             while (modelo == null && espera < 120) { Thread.sleep(1000); espera++ }
             val m = modelo ?: throw Exception("falta el detector")
             synchronized(lockDueno) { if (recDueno == null) recDueno = Recognizer(m, VozPropia.TASA.toFloat(), modeloVoces) }
-            val huellas = VozPropia.leerAudios(filesDir).mapNotNull { huellaPersona(it) }
+            val audios = VozPropia.leerAudios(filesDir)
+            val huellas = audios.mapNotNull { huellaPersona(it) }
             huellasDueno = huellas
             umbralDueno = VozDueno.umbral(huellas, palabra.sensibilidad)
-            val faltan = 3 - huellas.size
-            avisarDueno(if (faltan <= 0) "✅ Solo tu voz: activo (" + huellas.size + " muestras)."
-                else "Para «Solo mi voz» grabá $faltan muestra" + (if (faltan == 1) "" else "s") + " más con «Grabar muestra» (las de antes no sirven para esto).")
+            avisarDueno(when {
+                huellas.size >= 3 -> "✅ Solo tu voz: activo (" + huellas.size + " muestras)."
+                audios.size < 3 -> "Para «Solo mi voz» tocá «Borrar mis grabaciones» y grabá la palabra 5 veces (las grabaciones de antes de activarlo no sirven). Con sonido: ${audios.size}."
+                else -> "Tenés ${audios.size} grabaciones pero solo de ${huellas.size} pude sacar la huella de la voz. Grabá de nuevo, más cerca y un poco más fuerte."
+            })
             main.post { aplicar() }
         } catch (e: Exception) {
             avisarDueno("No pude preparar «Solo mi voz» (" + (e.message ?: "error") + "). Reintento en un minuto.")
@@ -159,7 +162,15 @@ class ServicioPalabra : Service(), RecognitionListener {
     /** Huella de la persona de un pedazo de audio (null si Vosk no la pudo sacar). */
     private fun huellaPersona(audio: ShortArray): DoubleArray? = synchronized(lockDueno) {
         val r = recDueno ?: return null
-        try { r.acceptWaveForm(audio, audio.size); VozDueno.deJson(r.finalResult) } catch (_: Exception) { null }
+        try {
+            r.acceptWaveForm(audio, audio.size)
+            VozDueno.deJson(r.finalResult) ?: run {
+                // Una sola palabra a veces es muy corta para la huella: se prueba con la misma palabra 3 veces seguidas.
+                val triple = ShortArray(audio.size * 3) { audio[it % audio.size] }
+                r.acceptWaveForm(triple, triple.size)
+                VozDueno.deJson(r.finalResult)
+            }
+        } catch (_: Exception) { null }
     }
 
     /** true = puede despertar (es el dueño, o «Solo mi voz» está apagado o todavía no está listo). */
