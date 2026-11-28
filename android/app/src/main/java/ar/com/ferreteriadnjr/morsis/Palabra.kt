@@ -79,6 +79,9 @@ class Palabra(val palabra: String, private val aprendidas: List<String>, val sen
                     .putString("sensibilidad", o.optString("sensibilidad", "media").ifBlank { "media" })
                     .putString("aprendidas", (o.optJSONArray("aprendidas") ?: JSONArray()).toString())
                     .putBoolean("soloMiVoz", o.optBoolean("soloMiVoz", false))
+                    .putBoolean("puenteWhatsapp", o.optBoolean("puenteWhatsapp", false))
+                    .putString("sistema", o.optString("sistema", ""))
+                    .putString("codigo", o.optString("codigo", ""))
                     .apply()
             } catch (_: Exception) { }
         }

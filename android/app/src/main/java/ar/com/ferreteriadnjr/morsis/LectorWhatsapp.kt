@@ -12,6 +12,9 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 /**
  * Lee los avisos de WhatsApp que llegan a este celular (como hace un reloj inteligente o Android Auto) y deja
@@ -67,8 +70,41 @@ class LectorWhatsapp : NotificationListenerService() {
         }
     }
 
-    override fun onListenerConnected() { instancia = this }
-    override fun onListenerDisconnected() { instancia = null }
+    // ------------------------------------------------------------------ modo puente (celu del dueño ↔ sistema)
+    @Volatile private var conectado = false
+    private fun prefs() = getSharedPreferences("morsis", MODE_PRIVATE)
+    private fun esPuente() = prefs().getBoolean("puenteWhatsapp", false) && sistema().isNotBlank() && prefs().getString("codigo", "").orEmpty().isNotBlank()
+    private fun sistema() = prefs().getString("sistema", "").orEmpty().trimEnd('/')
+
+    private fun pedir(metodo: String, ruta: String, cuerpo: JSONObject? = null, espera: Int = 15_000): String {
+        val c = URL(sistema() + ruta).openConnection() as HttpURLConnection
+        c.requestMethod = metodo; c.connectTimeout = 15_000; c.readTimeout = espera
+        c.setRequestProperty("Authorization", "Bearer " + prefs().getString("codigo", ""))
+        if (cuerpo != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(cuerpo.toString().toByteArray()) } }
+        try { return (if (c.responseCode in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: "" } finally { c.disconnect() }
+    }
+
+    override fun onListenerConnected() {
+        instancia = this
+        conectado = true
+        // Espera respuestas del mostrador y las manda desde el aviso de WhatsApp
+        thread(name = "puente-whatsapp") {
+            while (conectado) {
+                if (!esPuente()) { Thread.sleep(10_000); continue }
+                try {
+                    val r = JSONObject(pedir("GET", "/api/morsis/wa/salida", espera = 35_000))
+                    val lista = r.optJSONArray("responder") ?: JSONArray()
+                    for (i in 0 until lista.length()) {
+                        val item = lista.getJSONObject(i)
+                        val res = JSONObject(responder(this, item.optString("chat"), item.optString("texto")))
+                        pedir("POST", "/api/morsis/wa/resultado", JSONObject().put("id", item.optInt("id")).put("ok", res.optBoolean("ok")).put("error", res.optString("error")))
+                    }
+                } catch (_: Exception) { try { Thread.sleep(5_000) } catch (_: Exception) { } }
+            }
+        }
+    }
+    override fun onListenerDisconnected() { conectado = false; instancia = null }
+    override fun onDestroy() { conectado = false; super.onDestroy() }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName !in PAQUETES) return
@@ -105,6 +141,8 @@ class LectorWhatsapp : NotificationListenerService() {
             c.hora = System.currentTimeMillis()
             while (chats.size > 30) chats.remove(chats.keys.first())
         }
-        MainActivity.actual?.puente?.emitir(JSONObject().put("tipo", "whatsapp").put("chat", titulo).put("textos", JSONArray(textos)))
+        if (esPuente()) thread {
+            try { pedir("POST", "/api/morsis/wa/entrada", JSONObject().put("chat", titulo).put("textos", JSONArray(textos)).put("puede", responder != null)) } catch (_: Exception) { }
+        } else MainActivity.actual?.puente?.emitir(JSONObject().put("tipo", "whatsapp").put("chat", titulo).put("textos", JSONArray(textos)))
     }
 }

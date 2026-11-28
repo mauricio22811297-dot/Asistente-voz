@@ -616,9 +616,11 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
       if (cel.ejecutar) {
         const p = cel.ejecutar;
         if (p.tipo === 'responder') {
-          const r = c.whatsappResponder(p.chat, p.mensaje);
+          const r = await c.whatsappResponder(p.chat, p.mensaje);
           if (r && r.ok) return { texto: `Listo, le contesté a ${p.nombre}.` };
-          return { texto: r && r.error === 'sin_aviso' ? `El aviso de ${p.nombre} ya no está (¿lo abriste en el celular?): contestale desde WhatsApp.` : 'No pude mandarlo.' };
+          return { texto: r && (r.error === 'sin_aviso' || r.error === 'sin_chat') ? `El aviso de ${p.nombre} ya no está en tu celu (¿lo abriste?): contestale desde WhatsApp.`
+            : r && r.error === 'sin_puente' ? 'Tu celu no está conectado: fijate que tenga internet y Morsis en modo puente.'
+            : r && r.error === 'sin_respuesta' ? 'Tu celu no confirmó a tiempo: fijate en WhatsApp si salió antes de mandarlo de nuevo.' : 'No pude mandarlo.' };
         }
         const r = p.tipo === 'llamar' ? c.llamar(p.numero) : c.whatsapp(p.numero, p.mensaje);
         const falta = faltaPermiso(r); if (falta) return { texto: falta.error };
@@ -850,8 +852,9 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
         declaracion: { name: 'leer_whatsapp', description: 'Los últimos mensajes de WhatsApp que llegaron al celular (chats de a uno), por chat, y cómo escribe el dueño. Usala para "¿qué mensajes tengo?", "¿qué me dijo Juan?" y SIEMPRE antes de responder_whatsapp.',
           parameters: { type: 'object', properties: {} } },
         ejecutar: async () => {
-          if (!celular.whatsappAcceso()) return { error: 'Para leer WhatsApp, activá «Leer mis WhatsApp» en Ajustes y dale el permiso de notificaciones a Morsis.' };
-          return { chats: celular.whatsappPendientes(), estilo_del_dueno: celular.estilo() || 'corto, informal, rioplatense' };
+          if (!(await celular.whatsappAcceso())) return { error: 'Para leer tus WhatsApp, activá «En el mostrador: leeme los WhatsApp» en Ajustes, y en tu celu instalá Morsis en modo puente.' };
+          let chats; try { chats = await celular.whatsappPendientes(); } catch (_) { return { error: 'No pude ver los mensajes ahora.' }; }
+          return { chats, estilo_del_dueno: celular.estilo() || 'corto, informal, rioplatense' };
         }
       }, {
         nombre: 'responder_whatsapp',
@@ -859,7 +862,7 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
         declaracion: { name: 'responder_whatsapp', description: 'Prepara la respuesta a un chat de WhatsApp que llegó al celular, escrita COMO SI FUERA EL DUEÑO (su estilo, en primera persona, sin decir que es un asistente). Antes usá leer_whatsapp. Si preguntan un precio o stock, primero averigualo con consultar_ferreteria. Devuelve una pregunta de confirmación: decila tal cual; se manda recién cuando el dueño dice que sí.',
           parameters: { type: 'object', properties: { chat: { type: 'string', description: 'Nombre del chat tal cual lo devolvió leer_whatsapp.' }, mensaje: { type: 'string', description: 'El texto final a mandar, como lo escribiría el dueño.' } }, required: ['chat', 'mensaje'] } },
         ejecutar: async args => {
-          const lista = celular.whatsappPendientes() || [];
+          let lista; try { lista = (await celular.whatsappPendientes()) || []; } catch (_) { return { error: 'No pude ver los mensajes ahora.' }; }
           const pedido = sinTildes(String((args && args.chat) || ''));
           const c = lista.find(x => sinTildes(x.chat) === pedido) || lista.find(x => sinTildes(x.chat).includes(pedido) || (pedido && pedido.includes(sinTildes(x.chat)))) || (!pedido && lista[0]);
           if (!c) return { error: 'No tengo un mensaje sin contestar de ese chat (o ya se contestó desde el celular).' };

@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v53</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v54</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -96,7 +96,9 @@
     <input type="password" id="a-tomtom" autocomplete="off" placeholder="Se saca gratis en developer.tomtom.com">
     <p class="ayuda">Para preguntar «¿cómo está la Panamericana?» o «¿cuánto tardo a Pilar?».</p>
     <div id="a-wa" hidden style="margin:8px 0; padding:8px; border:1px solid var(--borde); border-radius:10px;">
-      <div class="opcion"><input type="checkbox" id="a-leerwa"><label for="a-leerwa"><b>💬 Leer mis WhatsApp:</b> me lee en voz alta los mensajes que llegan (chats de a uno, no grupos) y me ayuda a contestar. Nunca manda nada sin que yo diga «sí».</label></div>
+      <div style="font-weight:700;">💬 WhatsApp</div>
+      <div class="opcion"><input type="checkbox" id="a-leerwa"><label for="a-leerwa"><b>En el mostrador:</b> leeme en voz alta los WhatsApp que llegan a mi celu y ayudame a contestar (nunca manda nada sin que diga «sí»).</label></div>
+      <div class="opcion"><input type="checkbox" id="a-puentewa"><label for="a-puentewa"><b>Este es MI celu (puente):</b> acá está mi WhatsApp. Morsis no escucha en este celu: solo pasa los avisos de WhatsApp al mostrador y manda las respuestas.</label></div>
       <p class="ayuda" id="a-waestado"></p>
       <button type="button" id="a-wapermiso" class="secundario" style="margin:4px 0;">Dar permiso de notificaciones</button>
       <label class="campo" for="a-estilo">Cómo escribo yo (para contestar como si fuera yo)</label>
@@ -147,9 +149,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=53"></script>
-<script src="nucleo.js?v=53"></script>
-<script src="detector.js?v=53"></script>
+<script src="nativo.js?v=54"></script>
+<script src="nucleo.js?v=54"></script>
+<script src="detector.js?v=54"></script>
 <script>
 (function(){
   'use strict';
@@ -174,7 +176,7 @@
   const guardarConfig = () => {
     almacen.set(CLAVE_CONFIG, JSON.stringify(config));
     // La app escucha «Morsis» por su cuenta (con la pantalla apagada): se le pasa la palabra y lo aprendido.
-    if (NATIVO){ try{ MorsisNativo.configurar(JSON.stringify({ palabra: config.palabra || 'Morsis', aprendidas: config.aprendidas || [], sensibilidad: config.sensibilidad || 'media', soloMiVoz: !!config.soloMiVoz })); }catch(_){} }
+    if (NATIVO){ try{ MorsisNativo.configurar(JSON.stringify({ palabra: config.palabra || 'Morsis', aprendidas: config.aprendidas || [], sensibilidad: config.sensibilidad || 'media', soloMiVoz: !!config.soloMiVoz, puenteWhatsapp: !!config.puenteWhatsapp, sistema: config.sistema || '', codigo: config.codigo || '' })); }catch(_){} }
   };
 
   // ------------------------------------------------ conversación en pantalla
@@ -323,6 +325,12 @@
     return r.json();
   }
   // Altura de los ríos de la provincia (INA / Prefectura), también a través del sistema
+  async function pedirWa(metodo, accion, cuerpo){
+    const r = await fetch(`${config.sistema}/api/morsis/wa/${accion}`, { method: metodo, headers: Object.assign({ Authorization: 'Bearer ' + config.codigo }, cuerpo ? { 'Content-Type': 'application/json' } : {}),
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error('wa ' + r.status);
+    return r.json();
+  }
   async function pedirRios(){
     if (!config.codigo || !config.sistema) throw new Error('sin vinculo');
     const r = await fetch(`${config.sistema}/api/morsis/rios`, { headers: { Authorization: 'Bearer ' + config.codigo }, signal: AbortSignal.timeout(20000) });
@@ -357,10 +365,11 @@
         musica: q => j(MorsisNativo.musica(q)), media: a => j(MorsisNativo.media(a)), contactos: n => j(MorsisNativo.contactos(n)),
         llamar: n => j(MorsisNativo.llamar(n)), whatsapp: (n, t) => j(MorsisNativo.whatsapp(n, t)),
         eventos: (d, h) => j(MorsisNativo.eventos(String(d), String(h))), crearEvento: (t, i, f) => j(MorsisNativo.crearEvento(t, String(i), String(f))),
-        ...(typeof MorsisNativo.whatsappPendientes === 'function' ? {
-          whatsappAcceso: () => MorsisNativo.whatsappAcceso(), whatsappPendientes: () => j(MorsisNativo.whatsappPendientes()),
-          whatsappResponder: (c, t) => j(MorsisNativo.whatsappResponder(c, t)), estilo: () => config.estilo || ''
-        } : {}),
+        // WhatsApp: los mensajes vienen del celu del dueño (modo puente) a través del sistema (ver whatsapp-puente.js)
+        whatsappAcceso: () => !!(config.leerWhatsapp && config.codigo && config.sistema),
+        whatsappPendientes: async () => { const r = await pedirWa('GET', 'chats'); return r.chats || []; },
+        whatsappResponder: async (c, t) => pedirWa('POST', 'responder', { chat: c, texto: t }).catch(() => ({ error: 'red' })),
+        estilo: () => config.estilo || '',
         ...(typeof MorsisNativo.radio === 'function' ? {
           radio: (url, nombre) => MorsisNativo.radio(url, nombre), pararRadio: () => MorsisNativo.pararRadio(), radioSonando: () => MorsisNativo.radioSonando(),
           buscarRadio
@@ -763,7 +772,7 @@
   const dlg = $('dlg-ajustes');
   function abrirAjustes(){
     $('a-clave').value = config.clave; $('a-nombre').value = config.nombre; $('a-lugar').value = config.lugar;
-    $('a-palabra').value = config.palabra; $('a-sensibilidad').value = config.sensibilidad || 'media'; $('a-sistema').value = config.sistema; $('a-codigo').value = config.codigo; $('a-compu').value = config.compu || ''; $('a-tomtom').value = config.tomtom || ''; $('a-cuotas').value = config.cuotas || ''; $('a-avisos').checked = config.avisos !== false; $('a-sinpitidos').checked = !!config.sinPitidos; $('a-errordetector').textContent = config.errorDetector ? '⚠️ Último error del detector: ' + config.errorDetector : ''; pintarAprendidas(); pintarMuestras(); $('a-voz').checked = !!config.voz; $('a-seguir').checked = !!config.seguirEscuchando; $('a-solomivoz').checked = !!config.soloMiVoz; $('a-leerwa').checked = !!config.leerWhatsapp; $('a-estilo').value = config.estilo || ''; pintarWhatsapp(); $('a-pantalla').checked = !!config.pantalla; $('a-msg').textContent = '';
+    $('a-palabra').value = config.palabra; $('a-sensibilidad').value = config.sensibilidad || 'media'; $('a-sistema').value = config.sistema; $('a-codigo').value = config.codigo; $('a-compu').value = config.compu || ''; $('a-tomtom').value = config.tomtom || ''; $('a-cuotas').value = config.cuotas || ''; $('a-avisos').checked = config.avisos !== false; $('a-sinpitidos').checked = !!config.sinPitidos; $('a-errordetector').textContent = config.errorDetector ? '⚠️ Último error del detector: ' + config.errorDetector : ''; pintarAprendidas(); pintarMuestras(); $('a-voz').checked = !!config.voz; $('a-seguir').checked = !!config.seguirEscuchando; $('a-solomivoz').checked = !!config.soloMiVoz; $('a-leerwa').checked = !!config.leerWhatsapp; $('a-puentewa').checked = !!config.puenteWhatsapp; $('a-estilo').value = config.estilo || ''; pintarWhatsapp(); $('a-pantalla').checked = !!config.pantalla; $('a-msg').textContent = '';
     if (!dlg.open) dlg.showModal();
   }
   $('btn-ajustes').addEventListener('click', abrirAjustes);
@@ -772,10 +781,14 @@
     if (!NATIVO || typeof MorsisNativo.whatsappAcceso !== 'function') return;
     $('a-wa').hidden = false;
     const ok = MorsisNativo.whatsappAcceso();
-    $('a-waestado').textContent = ok ? '✅ Morsis tiene permiso para ver los avisos de WhatsApp.' : '⚠️ Falta el permiso: tocá el botón, buscá «Morsis» y activalo.';
-    $('a-wapermiso').hidden = ok;
+    const puente = $('a-puentewa').checked;
+    $('a-waestado').textContent = !puente ? '' : ok ? '✅ Este celu puede ver los avisos de WhatsApp y pasarlos al mostrador.' : '⚠️ Falta el permiso: tocá el botón, buscá «Morsis» y activalo.';
+    $('a-wapermiso').hidden = !puente || ok;
   }
-  if (NATIVO && typeof MorsisNativo.whatsappPermiso === 'function') $('a-wapermiso').addEventListener('click', () => { MorsisNativo.whatsappPermiso(); setTimeout(pintarWhatsapp, 8000); });
+  if (NATIVO && typeof MorsisNativo.whatsappPermiso === 'function'){
+    $('a-wapermiso').addEventListener('click', () => { MorsisNativo.whatsappPermiso(); setTimeout(pintarWhatsapp, 8000); });
+    $('a-puentewa').addEventListener('change', pintarWhatsapp);
+  }
   // Reconocer mi voz (solo en la app): se graban muestras de la palabra y la app las compara con lo que oye.
   function pintarMuestras(n, texto){
     if (!NATIVO) return;
@@ -791,7 +804,7 @@
     $('a-borrarmuestras').addEventListener('click', () => { if (confirm('¿Borrar tus grabaciones de la palabra?')){ MorsisNativo.borrarMuestras(); setTimeout(() => pintarMuestras(), 400); } });
   }
   // Pasar los ajustes de un aparato a otro (por ejemplo, de Chrome a la app de Android) copiando y pegando.
-  const AJUSTES_QUE_PASAN = ['clave', 'nombre', 'lugar', 'lat', 'lon', 'sistema', 'codigo', 'compu', 'tomtom', 'cuotas', 'palabra', 'aprendidas', 'avisos', 'voz', 'pantalla', 'manosLibres', 'sensibilidad', 'seguirEscuchando', 'soloMiVoz', 'leerWhatsapp', 'estilo'];
+  const AJUSTES_QUE_PASAN = ['clave', 'nombre', 'lugar', 'lat', 'lon', 'sistema', 'codigo', 'compu', 'tomtom', 'cuotas', 'palabra', 'aprendidas', 'avisos', 'voz', 'pantalla', 'manosLibres', 'sensibilidad', 'seguirEscuchando', 'soloMiVoz', 'leerWhatsapp', 'estilo'];   // puenteWhatsapp NO pasa: es de cada celu
   $('a-diagnostico').addEventListener('click', async () => {
     const t0 = diagnostico.length ? diagnostico[0][0] : Date.now();
     const hora = new Date(t0).toLocaleTimeString('es-AR');
@@ -835,7 +848,7 @@
       }catch(_){ msg.textContent = 'No pude buscar la ciudad (¿sin internet?).'; return; }
     }
     config.clave = $('a-clave').value.trim(); config.nombre = $('a-nombre').value.trim();
-    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.estilo = $('a-estilo').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
+    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.puenteWhatsapp = $('a-puentewa').checked; if (config.puenteWhatsapp){ config.leerWhatsapp = false; config.manosLibres = false; config.avisos = false; if (NATIVO) MorsisNativo.escucharPalabra(false); try{ pintarModo(); }catch(_){} } config.estilo = $('a-estilo').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
     guardarConfig(); aplicarPantalla(); pintarModo(); dlg.close(); iniciarFondo();
     mensaje('ia', config.clave ? 'Listo, guardé tus ajustes.' : 'Guardé tus ajustes, pero todavía falta la clave de Google.');
   });
@@ -870,6 +883,18 @@
     try{ localStorage.setItem('morsis-alertas-vistas', JSON.stringify(vistas.concat(nuevas.map(a => a.id)).slice(-50))); }catch(_){}
     decirAvisos();
   }
+  // WhatsApp del celu del dueño: cada 10 s se fija si llegó algo y lo lee en voz alta
+  let waDesde = null, waAvisadoSinPuente = false;
+  setInterval(async () => {
+    if (!config.leerWhatsapp || config.puenteWhatsapp || !config.codigo) return;
+    let r; try{ r = await pedirWa('GET', 'nuevos' + (waDesde === null ? '' : '?desde=' + waDesde)); }catch(_){ return; }
+    waDesde = r.ultimo;
+    (r.mensajes || []).forEach(m => { anotar('whatsapp de ' + m.chat); pendientesDeDecir.push(`WhatsApp de ${m.chat}: ${m.textos.join('. ')}`); });
+    if (r.mensajes && r.mensajes.length) decirAvisos();
+    if (!r.puente && !waAvisadoSinPuente){ waAvisadoSinPuente = true; anotar('whatsapp: el celu puente no está conectado'); }
+    if (r.puente) waAvisadoSinPuente = false;
+  }, 10000);
+
   // Ríos: avisa cuando una estación entra en alerta o evacuación (y otra vez solo si sale y vuelve a entrar)
   async function revisarRios(){
     if (config.avisos === false || !config.codigo) return;
