@@ -68,5 +68,10 @@ class Puente(private val act: MainActivity, private val web: WebView) {
     }
     @JavascriptInterface fun pararRadio() { Radio.parar() }
     @JavascriptInterface fun radioSonando(): String = if (Radio.sonando) Radio.nombre else ""
+    // WhatsApp (ver LectorWhatsapp.kt)
+    @JavascriptInterface fun whatsappAcceso(): Boolean = LectorWhatsapp.tieneAcceso(act)
+    @JavascriptInterface fun whatsappPermiso() { main.post { LectorWhatsapp.abrirPermiso(act) } }
+    @JavascriptInterface fun whatsappPendientes(): String = LectorWhatsapp.pendientes()
+    @JavascriptInterface fun whatsappResponder(chat: String, texto: String): String = LectorWhatsapp.responder(act, chat, texto)
     @JavascriptInterface fun crearEvento(titulo: String, inicio: String, fin: String): String = acciones.crearEvento(titulo, inicio.toLong(), fin.toLong())
 }

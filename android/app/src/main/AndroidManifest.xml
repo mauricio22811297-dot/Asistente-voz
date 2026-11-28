@@ -66,6 +66,16 @@
         </provider>
 
         <service
+            android:name=".LectorWhatsapp"
+            android:exported="true"
+            android:label="Morsis: leer WhatsApp"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".ServicioPalabra"
             android:exported="false"
             android:foregroundServiceType="microphone" />

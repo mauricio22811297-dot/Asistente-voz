@@ -483,3 +483,23 @@ test('dónde está cada cosa va al sistema', () => {
     assert.ok(N.esDelNegocio(q), q);
   assert.ok(!N.esDelNegocio('qué hora es'));
 });
+
+test('WhatsApp: leer y contestar como el dueño, solo con un sí', async () => {
+  const N = require('../nucleo.js');
+  const mandados = [];
+  let chats = [{ chat: 'Juan Plomero', mensajes: ['Hola Mauri', '¿Tenés codos de 3/4?'], se_puede_contestar: true }];
+  const celular = { musica: () => ({}), media: () => ({}), contactos: () => [], llamar: () => ({}), whatsapp: () => ({}), eventos: () => [], crearEvento: () => ({}),
+    whatsappAcceso: () => true, whatsappPendientes: () => chats, estilo: () => 'corto, tuteo',
+    whatsappResponder: (c, t) => { mandados.push([c, t]); chats = []; return { ok: true }; } };
+  const h = N.crearHerramientas({ celular, ahora: () => new Date(), pedirJSON: async () => null, listas: N.crearListas({}), temporizadores: { poner() {}, cancelarTodos() { return 0; } }, config: {} });
+  const r = q => N.respuestaRapida(q, h);
+  assert.match((await r('qué mensajes tengo')).texto, /^Juan Plomero: Hola Mauri\. ¿Tenés codos de 3\/4\?\. ¿Le contesto a alguno\?$/);
+  const l = await h.find(x => x.nombre === 'leer_whatsapp').ejecutar();
+  assert.equal(l.estilo_del_dueno, 'corto, tuteo');
+  const p = await h.find(x => x.nombre === 'responder_whatsapp').ejecutar({ chat: 'juan', mensaje: 'Sí, tengo. Te los aparto.' });
+  assert.equal(p.pregunta, '¿Le mando a Juan Plomero: «Sí, tengo. Te los aparto.»?');
+  assert.equal(mandados.length, 0, 'no manda sin el sí');
+  assert.equal((await r('sí')).texto, 'Listo, le contesté a Juan Plomero.');
+  assert.deepEqual(mandados, [['Juan Plomero', 'Sí, tengo. Te los aparto.']]);
+  assert.equal((await r('qué mensajes tengo')).texto, 'No tenés mensajes nuevos de WhatsApp.');
+});

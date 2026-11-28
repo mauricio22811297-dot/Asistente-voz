@@ -1,0 +1,110 @@
+package ar.com.ferreteriadnjr.morsis
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.RemoteInput
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Lee los avisos de WhatsApp que llegan a este celular (como hace un reloj inteligente o Android Auto) y deja
+ * contestar desde el mismo aviso ("Responder"). Hay que darle permiso a mano: Ajustes → Acceso a notificaciones.
+ * No entra a WhatsApp ni a sus archivos: ve lo mismo que se ve en la cortina de avisos.
+ * Solo chats de a uno (los grupos se ignoran) y nunca contesta sola: la página pregunta antes de mandar.
+ */
+class LectorWhatsapp : NotificationListenerService() {
+
+    companion object {
+        @Volatile var instancia: LectorWhatsapp? = null
+        private val PAQUETES = setOf("com.whatsapp", "com.whatsapp.w4b")
+        /** chat → cómo contestarle (el botón "Responder" del último aviso de ese chat) y los últimos mensajes. */
+        private val chats = LinkedHashMap<String, Chat>()
+        private val vistos = LinkedHashSet<String>()
+
+        class Chat(val nombre: String, var responder: Notification.Action?, val mensajes: ArrayList<String> = ArrayList(), var hora: Long = 0)
+
+        fun tieneAcceso(ctx: Context): Boolean {
+            val activos = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
+            return activos.contains(ComponentName(ctx, LectorWhatsapp::class.java).flattenToString())
+        }
+
+        fun abrirPermiso(ctx: Context) {
+            ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        /** Últimos chats con mensajes sin contestar (para "¿qué mensajes tengo?"). */
+        fun pendientes(): String = synchronized(chats) {
+            JSONArray(chats.values.sortedByDescending { it.hora }.take(8).map {
+                JSONObject().put("chat", it.nombre).put("mensajes", JSONArray(it.mensajes.takeLast(5))).put("se_puede_contestar", it.responder != null)
+            }).toString()
+        }
+
+        /** Contesta en el chat (desde el aviso, sin abrir WhatsApp). */
+        fun responder(ctx: Context, chat: String, texto: String): String {
+            val c = synchronized(chats) { chats[chat] ?: chats.values.firstOrNull { Palabra.normal(it.nombre) == Palabra.normal(chat) } }
+                ?: return JSONObject().put("error", "sin_chat").toString()
+            val accion = c.responder ?: return JSONObject().put("error", "sin_aviso").toString()
+            val entrada = accion.remoteInputs?.firstOrNull { it.allowFreeFormInput } ?: return JSONObject().put("error", "sin_aviso").toString()
+            return try {
+                val datos = Bundle().apply { putCharSequence(entrada.resultKey, texto) }
+                val intent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                RemoteInput.addResultsToIntent(arrayOf(entrada), intent, datos)
+                accion.actionIntent.send(ctx, 0, intent)
+                synchronized(chats) { c.mensajes.clear(); c.responder = null; chats.remove(c.nombre) }
+                JSONObject().put("ok", true).toString()
+            } catch (e: PendingIntent.CanceledException) {
+                JSONObject().put("error", "sin_aviso").toString()
+            } catch (e: Exception) {
+                JSONObject().put("error", "no_se_pudo").put("detalle", e.message ?: "").toString()
+            }
+        }
+    }
+
+    override fun onListenerConnected() { instancia = this }
+    override fun onListenerDisconnected() { instancia = null }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.packageName !in PAQUETES) return
+        val n = sbn.notification
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val ex = n.extras
+        if (ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return
+        val titulo = (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.trim() ?: return
+        if (titulo.isEmpty() || titulo.equals("WhatsApp", true) || Regex("\\(\\d+ mensajes?\\)|: ").containsMatchIn(titulo)) return
+        // Mensajes del aviso: los de la conversación (MessagingStyle) o, si no hay, el texto suelto
+        val textos = ArrayList<String>()
+        val lista = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+        if (lista != null) for (b in lista) {
+            val m = b as? Bundle ?: continue
+            val t = m.getCharSequence("text")?.toString() ?: continue
+            // Lo que contestaste vos (desde el aviso o desde el celu) viene sin remitente: no es un mensaje nuevo
+            @Suppress("DEPRECATION")
+            if (m.getCharSequence("sender") == null && m.get("sender_person") == null) continue
+            val tiempo = m.getLong("time")
+            val clave = "$titulo|$tiempo|$t"
+            if (synchronized(vistos) { vistos.add(clave) }) textos.add(t)
+        } else {
+            val t = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return
+            val clave = "$titulo|${sbn.postTime}|$t"
+            if (synchronized(vistos) { vistos.add(clave) }) textos.add(t)
+        }
+        synchronized(vistos) { while (vistos.size > 500) vistos.remove(vistos.first()) }
+        if (textos.isEmpty()) return
+        val responder = n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
+        synchronized(chats) {
+            val c = chats.getOrPut(titulo) { Chat(titulo, responder) }
+            if (responder != null) c.responder = responder
+            c.mensajes.addAll(textos); while (c.mensajes.size > 10) c.mensajes.removeAt(0)
+            c.hora = System.currentTimeMillis()
+            while (chats.size > 30) chats.remove(chats.keys.first())
+        }
+        MainActivity.actual?.puente?.emitir(JSONObject().put("tipo", "whatsapp").put("chat", titulo).put("textos", JSONArray(textos)))
+    }
+}
