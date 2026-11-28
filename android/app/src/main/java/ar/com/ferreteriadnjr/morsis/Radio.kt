@@ -20,28 +20,30 @@ object Radio {
     /** al: se llama con "ok" cuando arranca o con el error. */
     fun poner(url: String, quien: String, al: (String) -> Unit) {
         main.post {
-            parar()
+            pararAhora()        // ¡ya mismo! (parar() lo deja para después y apagaba la radio nueva recién creada)
             nombre = quien
             try {
                 val mp = MediaPlayer()
                 mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 mp.setDataSource(url)
                 mp.setOnPreparedListener { it.start(); sonando = true; al("ok") }
-                mp.setOnErrorListener { _, q, e -> sonando = false; al("error $q/$e"); parar(); true }
+                mp.setOnErrorListener { p, q, e -> sonando = false; al("error $q/$e"); if (jugador === p) pararAhora(); true }
                 mp.setOnCompletionListener { sonando = false }
                 jugador = mp
                 mp.prepareAsync()
-                main.postDelayed({ if (jugador === mp && !sonando) { al("no arrancó"); parar() } }, 20_000)
-            } catch (e: Exception) { al("error " + (e.message ?: "")); parar() }
+                main.postDelayed({ if (jugador === mp && !sonando) { al("no arrancó"); pararAhora() } }, 20_000)
+            } catch (e: Exception) { al("error " + (e.message ?: "")); pararAhora() }
         }
     }
 
-    fun parar() {
-        main.post {
-            try { jugador?.stop() } catch (_: Exception) { }
-            try { jugador?.release() } catch (_: Exception) { }
-            jugador = null; sonando = false; bajada = false
-        }
+    fun parar() { main.post { pararAhora() } }
+
+    /** Solo desde el hilo principal. */
+    private fun pararAhora() {
+        val j = jugador
+        jugador = null; sonando = false; bajada = false
+        try { j?.stop() } catch (_: Exception) { }
+        try { j?.release() } catch (_: Exception) { }
     }
 
     /** true: baja el volumen (Morsis está escuchando o hablando). false: vuelve en 2 segundos. */
