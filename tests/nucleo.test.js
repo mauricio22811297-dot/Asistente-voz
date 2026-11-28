@@ -476,3 +476,10 @@ test('radio: también con "poner", "pon", "escuchar"', async () => {
   assert.equal((await N.respuestaRapida('poner música de los redondos', h)).texto, 'Pongo los redondos en Spotify.');
   assert.equal((await N.respuestaRapida('cerrar la radio', h)).texto, 'Listo, apagué la radio.');
 });
+
+test('dónde está cada cosa va al sistema', () => {
+  const N = require('../nucleo.js');
+  for (const q of ['los codos de fusión están en el estante 3', '¿dónde están los codos de fusión?', 'las mechas van en el cajón 2', 'dónde puse las llaves del depósito'])
+    assert.ok(N.esDelNegocio(q), q);
+  assert.ok(!N.esDelNegocio('qué hora es'));
+});

@@ -475,7 +475,10 @@
     const t = sinTildes(texto);
     // Las listas son de Morsis (en el celu), aunque se llamen "ventas" o "pedidos".
     if (/\blistas?\b/.test(t)) return false;
-    return /\b(precio|precios|cuanto (sale|cuesta|esta|vale)|cuanto debe|que debe|deuda|saldo|stock|hay (de|stock)|queda(n)? de|tenemos|vendimos|vendi|ventas|caja de hoy|proveedor|pedido|pedidos|cliente|clientes|suma|sumame|sumale|agrega|agregame|agregale|carga|cargame|cargale|ticket|mercado ?libre|mercadolibre|en ml|(abri|abr[ai]mos|arranca|arranquemos|empeza|empecemos|nueva|otra)\w* (una |la )?venta|anota\w* que falta\w*|faltantes?|se (termino|acabo|esta acabando)|(que|le) falta|acabando|poco stock|conecta\w*|conectado|sistema|venta|vender|vendele|anota\w* .*(venta|ticket))\b/.test(t);
+    return /\b(precio|precios|cuanto (sale|cuesta|esta|vale)|cuanto debe|que debe|deuda|saldo|stock|hay (de|stock)|queda(n)? de|tenemos|vendimos|vendi|ventas|caja de hoy|proveedor|pedido|pedidos|cliente|clientes|suma|sumame|sumale|agrega|agregame|agregale|carga|cargame|cargale|ticket|mercado ?libre|mercadolibre|en ml|(abri|abr[ai]mos|arranca|arranquemos|empeza|empecemos|nueva|otra)\w* (una |la )?venta|anota\w* que falta\w*|faltantes?|se (termino|acabo|esta acabando)|(que|le) falta|acabando|poco stock|conecta\w*|conectado|sistema|venta|vender|vendele|anota\w* .*(venta|ticket))\b/.test(t)
+      // Dónde se guarda cada cosa en el local (lo anota el sistema; ver ubicaciones.js del sistema)
+      || /\b(donde (esta|estan|estaba|estaban|guardamos|guarde|guardaste|puse|pusimos|pusiste|van|va|deje|dejamos)|olvidate (de )?donde)\b/.test(t)
+      || /\b(esta|estan|van|va|guardamos|guarde|deje|dejamos|puse|pusimos|guardalos|guardalas)\b.*\b(estante|estanteria|cajon|cajones|caja|deposito|gondola|pasillo|fondo|mostrador|repisa|vitrina|altillo|galpon|exhibidor|rack|placard|armario|banco|tablero|pared|panel)\b/.test(t);
   }
 
   /**
