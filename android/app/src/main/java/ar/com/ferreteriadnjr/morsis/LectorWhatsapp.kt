@@ -12,6 +12,10 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
+import android.os.Build
+import android.os.Environment
+import android.util.Base64
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -36,6 +40,34 @@ class LectorWhatsapp : NotificationListenerService() {
         fun tieneAcceso(ctx: Context): Boolean {
             val activos = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
             return activos.contains(ComponentName(ctx, LectorWhatsapp::class.java).flattenToString())
+        }
+
+        /** Para escuchar los audios hay que leer la carpeta de notas de voz de WhatsApp ("acceso a todos los archivos"). */
+        fun tieneArchivos(): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else true
+        fun pedirArchivos(ctx: Context) {
+            val i = if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))
+                    else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))
+            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        private val ES_AUDIO = Regex("^\\s*(🎤|🎙)|mensaje de voz|nota de voz|^audio \\(", RegexOption.IGNORE_CASE)
+        private fun carpetasDeAudios(): List<File> {
+            val raiz = Environment.getExternalStorageDirectory()
+            return listOf(
+                "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Voice Notes",
+                "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Voice Notes",
+                "WhatsApp/Media/WhatsApp Voice Notes"
+            ).map { File(raiz, it) }.filter { it.isDirectory }
+        }
+        /** La nota de voz más nueva que apareció después de "desde" (espera hasta 25 s a que WhatsApp la baje). */
+        fun buscarAudio(desde: Long): File? {
+            repeat(25) {
+                val f = carpetasDeAudios().flatMap { c -> (c.listFiles() ?: emptyArray()).flatMap { s -> if (s.isDirectory) (s.listFiles() ?: emptyArray()).toList() else listOf(s) } }
+                    .filter { it.isFile && it.name.endsWith(".opus") && it.lastModified() >= desde - 5000 && it.length() > 0 }
+                    .maxByOrNull { it.lastModified() }
+                if (f != null) { Thread.sleep(1500); return f }   // un momento más, por si todavía se está escribiendo
+                Thread.sleep(1000)
+            }
+            return null
         }
 
         fun abrirPermiso(ctx: Context) {
@@ -142,7 +174,22 @@ class LectorWhatsapp : NotificationListenerService() {
             while (chats.size > 30) chats.remove(chats.keys.first())
         }
         if (esPuente()) thread {
-            try { pedir("POST", "/api/morsis/wa/entrada", JSONObject().put("chat", titulo).put("textos", JSONArray(textos)).put("puede", responder != null)) } catch (_: Exception) { }
+            val audios = textos.filter { ES_AUDIO.containsMatchIn(it) }
+            val resto = textos.filter { !ES_AUDIO.containsMatchIn(it) }
+            try { if (resto.isNotEmpty()) pedir("POST", "/api/morsis/wa/entrada", JSONObject().put("chat", titulo).put("textos", JSONArray(resto)).put("puede", responder != null)) } catch (_: Exception) { }
+            for (a in audios) {
+                try {
+                    val f = if (tieneArchivos()) buscarAudio(sbn.postTime) else null
+                    if (f == null || f.length() > 2_000_000) {
+                        val por = if (!tieneArchivos()) " (no lo puedo escuchar: falta el permiso de archivos en el celu puente)" else " (no lo pude escuchar)"
+                        pedir("POST", "/api/morsis/wa/entrada", JSONObject().put("chat", titulo).put("textos", JSONArray(listOf(a + por))).put("puede", responder != null))
+                    } else {
+                        val seg = Regex("(\\d+):(\\d\\d)").find(a)?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() } ?: 0
+                        pedir("POST", "/api/morsis/wa/audio", JSONObject().put("chat", titulo).put("base64", Base64.encodeToString(f.readBytes(), Base64.NO_WRAP))
+                            .put("segundos", seg).put("puede", responder != null), espera = 40_000)
+                    }
+                } catch (_: Exception) { }
+            }
         } else MainActivity.actual?.puente?.emitir(JSONObject().put("tipo", "whatsapp").put("chat", titulo).put("textos", JSONArray(textos)))
     }
 }

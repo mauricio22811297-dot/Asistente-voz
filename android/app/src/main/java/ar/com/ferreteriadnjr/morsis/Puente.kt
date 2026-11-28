@@ -71,6 +71,8 @@ class Puente(private val act: MainActivity, private val web: WebView) {
     // WhatsApp (ver LectorWhatsapp.kt)
     @JavascriptInterface fun whatsappAcceso(): Boolean = LectorWhatsapp.tieneAcceso(act)
     @JavascriptInterface fun whatsappPermiso() { main.post { LectorWhatsapp.abrirPermiso(act) } }
+    @JavascriptInterface fun whatsappArchivos(): Boolean = LectorWhatsapp.tieneArchivos()
+    @JavascriptInterface fun whatsappPedirArchivos() { main.post { LectorWhatsapp.pedirArchivos(act) } }
     @JavascriptInterface fun whatsappPendientes(): String = LectorWhatsapp.pendientes()
     @JavascriptInterface fun whatsappResponder(chat: String, texto: String): String = LectorWhatsapp.responder(act, chat, texto)
     @JavascriptInterface fun crearEvento(titulo: String, inicio: String, fin: String): String = acciones.crearEvento(titulo, inicio.toLong(), fin.toLong())

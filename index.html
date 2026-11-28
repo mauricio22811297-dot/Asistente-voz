@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v54</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v55</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -101,6 +101,7 @@
       <div class="opcion"><input type="checkbox" id="a-puentewa"><label for="a-puentewa"><b>Este es MI celu (puente):</b> acá está mi WhatsApp. Morsis no escucha en este celu: solo pasa los avisos de WhatsApp al mostrador y manda las respuestas.</label></div>
       <p class="ayuda" id="a-waestado"></p>
       <button type="button" id="a-wapermiso" class="secundario" style="margin:4px 0;">Dar permiso de notificaciones</button>
+      <button type="button" id="a-waarchivos" class="secundario" style="margin:4px 0;" hidden>Dar permiso de archivos (para escuchar los audios)</button>
       <label class="campo" for="a-estilo">Cómo escribo yo (para contestar como si fuera yo)</label>
       <textarea id="a-estilo" rows="2" placeholder="Ej: corto, sin saludo largo, tuteo, uso «dale», «abrazo», «te lo dejo apartado»"></textarea>
     </div>
@@ -149,9 +150,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=54"></script>
-<script src="nucleo.js?v=54"></script>
-<script src="detector.js?v=54"></script>
+<script src="nativo.js?v=55"></script>
+<script src="nucleo.js?v=55"></script>
+<script src="detector.js?v=55"></script>
 <script>
 (function(){
   'use strict';
@@ -411,7 +412,14 @@
 
   // Modo charla: después de «Morsis, charlemos» se sigue hablando sin repetir la palabra, hasta «chau» o un silencio.
   let modoCharla = false, silenciosCharla = 0;
+  let contestandoWa = null;   // después de leer un WhatsApp, lo próximo que se dice es la respuesta para ese chat
   async function enviar(dicho){
+    if (contestandoWa){
+      const chat = contestandoWa; contestandoWa = null;
+      const d = String(dicho).trim();
+      if (/^(no|nada|despues|después|ahora no|dejalo|deja|ninguno|no le contestes)\b/i.test(d)){ anotar('whatsapp: no contestar'); await decir('Dale, después.'); textoEnReposo(); setTimeout(iniciarFondo, 300); return; }
+      if (!/\b(contesta|contestale|decile|responde|respondele|mandale|escribile)\b/i.test(d)) dicho = `Contestale a ${chat} por WhatsApp: ${d}`;
+    }
     anotar('consulta: ' + dicho);
     silenciosCharla = 0;
     if (/^(charlemos|conversemos|hablemos|modo charla|charla|vamos a charlar)\b/i.test(String(dicho).trim()) && config.manosLibres){
@@ -674,7 +682,7 @@
         textoEnReposo(); setTimeout(iniciarFondo, 300);
       }
       else if (eraSeguimiento && modoCharla && ++silenciosCharla < 2){ seguimiento = true; escuchar(); }   // un silencio no corta la charla
-      else if (eraSeguimiento){ if (modoCharla){ modoCharla = false; anotar('charla: terminó por silencio'); } textoEnReposo(); setTimeout(iniciarFondo, 300); }
+      else if (eraSeguimiento){ contestandoWa = null; if (modoCharla){ modoCharla = false; anotar('charla: terminó por silencio'); } textoEnReposo(); setTimeout(iniciarFondo, 300); }
       else { if (/Escuchando/.test(estado.textContent)) estado.textContent = 'No escuché nada. Tocá el micrófono y probá de nuevo.'; setTimeout(iniciarFondo, 1500); }
     };
     try{ r.start(); }catch(_){ rec = null; mic.classList.remove('escuchando'); }
@@ -784,10 +792,14 @@
     const puente = $('a-puentewa').checked;
     $('a-waestado').textContent = !puente ? '' : ok ? '✅ Este celu puede ver los avisos de WhatsApp y pasarlos al mostrador.' : '⚠️ Falta el permiso: tocá el botón, buscá «Morsis» y activalo.';
     $('a-wapermiso').hidden = !puente || ok;
+    const arch = typeof MorsisNativo.whatsappArchivos === 'function' ? MorsisNativo.whatsappArchivos() : true;
+    $('a-waarchivos').hidden = !puente || arch;
+    if (puente && ok && !arch) $('a-waestado').textContent += ' Para que también pase los audios, falta el permiso de archivos.';
   }
   if (NATIVO && typeof MorsisNativo.whatsappPermiso === 'function'){
     $('a-wapermiso').addEventListener('click', () => { MorsisNativo.whatsappPermiso(); setTimeout(pintarWhatsapp, 8000); });
     $('a-puentewa').addEventListener('change', pintarWhatsapp);
+    if (typeof MorsisNativo.whatsappPedirArchivos === 'function') $('a-waarchivos').addEventListener('click', () => { MorsisNativo.whatsappPedirArchivos(); setTimeout(pintarWhatsapp, 8000); });
   }
   // Reconocer mi voz (solo en la app): se graban muestras de la palabra y la app las compara con lo que oye.
   function pintarMuestras(n, texto){
@@ -862,8 +874,12 @@
     const texto = pendientesDeDecir.splice(0).join(' ');
     ocupado = true; detenerFondo();
     mensaje('ia', (/^WhatsApp de/.test(texto) ? '💬 ' : /^Atención, ríos/.test(texto) ? '🌊 ' : /^Atención: el Servicio/.test(texto) ? '⛈️ ' : '💸 ') + texto); pitido();
-    await decir(texto);
-    ocupado = false; textoEnReposo(); iniciarFondo();
+    // WhatsApp: pregunta qué contestarle y escucha la respuesta sin tener que decir «Morsis»
+    const wa = config.leerWhatsapp && (texto.match(/^WhatsApp de (.+?): /) || [])[1];
+    await decir(wa ? texto + '. ¿Qué le contesto?' : texto);
+    ocupado = false;
+    if (wa){ contestandoWa = wa; seguimiento = true; escuchar(); return; }
+    textoEnReposo(); iniciarFondo();
   }
   setInterval(async () => {
     if (config.avisos === false || !config.codigo || document.visibilityState !== 'visible') return;
@@ -885,12 +901,13 @@
   }
   // WhatsApp del celu del dueño: cada 10 s se fija si llegó algo y lo lee en voz alta
   let waDesde = null, waAvisadoSinPuente = false;
+  const colaWa = [];   // de a un chat por vez, así la pregunta «¿qué le contesto?» es para uno solo
   setInterval(async () => {
     if (!config.leerWhatsapp || config.puenteWhatsapp || !config.codigo) return;
     let r; try{ r = await pedirWa('GET', 'nuevos' + (waDesde === null ? '' : '?desde=' + waDesde)); }catch(_){ return; }
     waDesde = r.ultimo;
-    (r.mensajes || []).forEach(m => { anotar('whatsapp de ' + m.chat); pendientesDeDecir.push(`WhatsApp de ${m.chat}: ${m.textos.join('. ')}`); });
-    if (r.mensajes && r.mensajes.length) decirAvisos();
+    (r.mensajes || []).forEach(m => { anotar('whatsapp de ' + m.chat); colaWa.push(`WhatsApp de ${m.chat}: ${m.textos.join('. ')}`); });
+    if (colaWa.length && !pendientesDeDecir.length && !ocupado && !rec){ pendientesDeDecir.push(colaWa.shift()); decirAvisos(); }
     if (!r.puente && !waAvisadoSinPuente){ waAvisadoSinPuente = true; anotar('whatsapp: el celu puente no está conectado'); }
     if (r.puente) waAvisadoSinPuente = false;
   }, 10000);
