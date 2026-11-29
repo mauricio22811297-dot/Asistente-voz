@@ -164,6 +164,13 @@ class LectorWhatsapp : NotificationListenerService() {
         val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { try { packageManager.getPackageInfo(it, 0); true } catch (_: Exception) { false } }
         val abrir = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$n?text=" + android.net.Uri.encode(texto))).apply { if (pkg != null) setPackage(pkg) }
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Con dos WhatsApp (el personal y una copia "gemela"), Android pregunta «Abrir con». Se apunta directo a la
+        // pantalla del WhatsApp personal (el de este perfil), así no aparece el cartel.
+        try {
+            packageManager.queryIntentActivities(abrir, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                .firstOrNull { it.activityInfo.packageName == (pkg ?: "com.whatsapp") }
+                ?.let { abrir.setClassName(it.activityInfo.packageName, it.activityInfo.name) }
+        } catch (_: Exception) { }
         // Con «Accesibilidad» activo, el celu desbloqueado y sin pausa: se abre el chat y Morsis toca «Enviar»
         val km = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
         val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
