@@ -175,7 +175,7 @@ object VozPropia {
             if (x.isFinite() && x < 1e6) d.add(x)
         }
         if (d.isEmpty()) return 0.0
-        val factor = when (sensibilidad) { "alta" -> 2.3; "baja" -> 1.6; else -> 1.9 }
+        val factor = when (sensibilidad) { "alta" -> 2.6; "baja" -> 1.8; else -> 2.2 }
         return d.average() * factor
     }
 
