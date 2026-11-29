@@ -234,7 +234,11 @@ class ServicioPalabra : Service(), RecognitionListener {
         val pct = { d: Double -> if (d <= 0.0 || d >= 1e6 || !umbralVoz.isFinite()) 0 else Math.round(umbralVoz / d * 100).toInt().coerceIn(0, 999) }
         if (!umbralVoz.isFinite() || umbralVoz <= 0.0) { oido("⚠️ las muestras grabadas no sirven: borralas y grabalas de nuevo", false); return }
         oido("🔊 parecido " + pct(mejor) + "% / 2ª " + pct(segunda) + "%", false)
-        if (VozPropia.esLaPalabra(distancias, umbralVoz) && esElDueno(limpio)) main.post { despertar() }
+        if (!VozPropia.esLaPalabra(distancias, umbralVoz)) return
+        // Ruidos (silla, estornudo, golpe, perro) no tienen tono de voz: no despiertan aunque se "parezcan"
+        val tono = VozPropia.sonoridad(limpio)
+        if (tono < 0.25) { oido("🔇 no es voz (tono " + Math.round(tono * 100) + "%)", false); return }
+        if (esElDueno(limpio)) main.post { despertar() }
     }
 
 

@@ -86,4 +86,16 @@ class VozPropiaTest {
         assertTrue("umbral finito: $u", u.isFinite() && u > 0 && u < 1e6)
         assertTrue("con todas raras no hay umbral", VozPropia.umbral(listOf(rara, Array(10) { DoubleArray(13) }), "media") == 0.0)
     }
+
+    @Test fun laVozTieneTonoYElRuidoNo() {
+        val voz = palabra(morsis)
+        val r = kotlin.random.Random(3)
+        val ruido = ShortArray(12000) { (r.nextDouble(-1.0, 1.0) * 8000).toInt().toShort() }   // silla, soplido, estornudo
+        val golpe = ShortArray(12000) { if (it in 3000..3600) (r.nextDouble(-1.0, 1.0) * 20000).toInt().toShort() else (r.nextDouble(-1.0, 1.0) * 200).toInt().toShort() }
+        val tv = VozPropia.sonoridad(VozPropia.recortar(voz)); val tr = VozPropia.sonoridad(ruido); val tg = VozPropia.sonoridad(VozPropia.recortar(golpe))
+        println("tono: voz=$tv ruido=$tr golpe=$tg")
+        assertTrue("la palabra tiene tono: $tv", tv >= 0.25)
+        assertTrue("el ruido no: $tr", tr < 0.25)
+        assertTrue("el golpe no: $tg", tg < 0.25)
+    }
 }

@@ -175,7 +175,7 @@ object VozPropia {
             if (x.isFinite() && x < 1e6) d.add(x)
         }
         if (d.isEmpty()) return 0.0
-        val factor = when (sensibilidad) { "alta" -> 2.6; "baja" -> 1.8; else -> 2.2 }
+        val factor = when (sensibilidad) { "alta" -> 2.3; "baja" -> 1.6; else -> 1.9 }
         return d.average() * factor
     }
 
@@ -187,6 +187,41 @@ object VozPropia {
         val d = distancias.sorted()
         if (d.isEmpty() || d[0] > umbral) return false
         return d.size < 2 || d[1] <= umbral * 1.2
+    }
+
+    /**
+     * Qué parte del sonido es VOZ (0 a 1): una voz tiene tono (la garganta vibra y el sonido se repite cada 2,5 a 12 ms);
+     * una silla que se arrastra, un estornudo, un golpe o un soplido son ruido sin tono. «Morsis» tiene la «o» y la «i»,
+     * así que bastante del pedazo tiene que tener tono.
+     */
+    fun sonoridad(audio: ShortArray): Double {
+        val ventana = 480; val paso = 160          // 30 ms cada 10 ms
+        val kMin = TASA / 400; val kMax = TASA / 80 // tonos de 80 a 400 Hz
+        if (audio.size < ventana + kMax) return 0.0
+        val energias = ArrayList<Double>(); val inicios = ArrayList<Int>()
+        var i = 0
+        while (i + ventana + kMax <= audio.size) {
+            var e = 0.0; for (j in i until i + ventana) e += audio[j].toDouble() * audio[j]
+            energias.add(e); inicios.add(i); i += paso
+        }
+        val corte = energias.sorted()[energias.size / 2]   // solo los cuadros más fuertes (la mitad de arriba)
+        var tenidos = 0; var conTono = 0
+        for (c in energias.indices) {
+            if (energias[c] < corte || energias[c] <= 0.0) continue
+            tenidos++
+            val ini = inicios[c]
+            var mejor = 0.0
+            var k = kMin
+            while (k <= kMax) {
+                var p = 0.0; var e2 = 0.0
+                for (j in ini until ini + ventana) { p += audio[j].toDouble() * audio[j + k]; e2 += audio[j + k].toDouble() * audio[j + k] }
+                val r = if (e2 > 0) p / sqrt(energias[c] * e2) else 0.0
+                if (r > mejor) mejor = r
+                k += 2
+            }
+            if (mejor > 0.5) conTono++
+        }
+        return if (tenidos == 0) 0.0 else conTono.toDouble() / tenidos
     }
 
     /** Saca el silencio del principio y del final (lo que está muy por debajo de lo más fuerte). */
