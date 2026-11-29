@@ -70,6 +70,11 @@ class LectorWhatsapp : NotificationListenerService() {
             return null
         }
 
+        /** Si Android (Honor, Xiaomi…) desconectó el lector, se le pide que lo vuelva a conectar. */
+        fun reconectar(ctx: Context) {
+            if (instancia == null && tieneAcceso(ctx)) try { requestRebind(ComponentName(ctx, LectorWhatsapp::class.java)) } catch (_: Exception) { }
+        }
+
         fun abrirPermiso(ctx: Context) {
             ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }

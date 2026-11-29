@@ -94,6 +94,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        LectorWhatsapp.reconectar(this)
         quitarAvisoDespertar()
         // Si el permiso del micrófono se dio recién, se arranca la escucha que la página había pedido.
         if (quiereEscuchar) escucharPalabra(true)
