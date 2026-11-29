@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v62</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v63</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -156,9 +156,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=62"></script>
-<script src="nucleo.js?v=62"></script>
-<script src="detector.js?v=62"></script>
+<script src="nativo.js?v=63"></script>
+<script src="nucleo.js?v=63"></script>
+<script src="detector.js?v=63"></script>
 <script>
 (function(){
   'use strict';
@@ -429,6 +429,20 @@
     }
     anotar('consulta: ' + dicho);
     silenciosCharla = 0;
+    // «Desactivate», «apagate», «dejá de escuchar» (opcional: «por una hora», «por 30 minutos»): deja de escuchar la palabra
+    const apagar = String(dicho).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,]/g, '').trim()
+      .match(/^(?:morsis )?(?:desactiva(?:te|r)?|apaga(?:te|r)?|pausa(?:te|r)?|deja de escuchar|dormi(?:te)?|anda a dormir|silencio)(?: (?:a )?morsis)?(?: (?:por|durante) (una|media|un|\d+) (hora|horas|minuto|minutos))?$/);
+    if (apagar){
+      const n = apagar[1] === 'media' ? 0.5 : /^(una|un)$/.test(apagar[1] || '') ? 1 : Number(apagar[1]) || 0;
+      const ms = !apagar[1] ? 0 : (/hora/.test(apagar[2]) ? n * 3600000 : n * 60000);
+      config.manosLibres = false; guardarConfig(); pintarModo();
+      if (NATIVO) MorsisNativo.escucharPalabra(false); else detenerFondo();
+      clearTimeout(window.__volverAEscuchar);
+      if (ms){ window.__volverAEscuchar = setTimeout(() => { config.manosLibres = true; guardarConfig(); pintarModo(); aplicarPantalla(); iniciarFondo(); anotar('vuelve a escuchar'); }, ms); }
+      anotar('desactivado por voz' + (ms ? ' (' + Math.round(ms / 60000) + ' min)' : ''));
+      await decir(ms ? `Listo, no escucho por ${apagar[1]} ${apagar[2]}. Después vuelvo sola.` : 'Listo, dejo de escuchar. Para volver, tocá «Manos libres».');
+      textoEnReposo(); return;
+    }
     if (/^(charlemos|conversemos|hablemos|modo charla|charla|vamos a charlar)\b/i.test(String(dicho).trim()) && config.manosLibres){
       modoCharla = true;
       mensaje('yo', dicho);
