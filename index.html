@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v60</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v61</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -156,9 +156,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=60"></script>
-<script src="nucleo.js?v=60"></script>
-<script src="detector.js?v=60"></script>
+<script src="nativo.js?v=61"></script>
+<script src="nucleo.js?v=61"></script>
+<script src="detector.js?v=61"></script>
 <script>
 (function(){
   'use strict';
@@ -930,7 +930,7 @@
     if (!config.leerWhatsapp || config.puenteWhatsapp || !config.codigo) return;
     let r; try{ r = await pedirWa('GET', 'nuevos' + (waDesde === null ? '' : '?desde=' + waDesde)); }catch(_){ return; }
     waDesde = r.ultimo;
-    (r.mensajes || []).forEach(m => { anotar('whatsapp de ' + m.chat); colaWa.push(`WhatsApp de ${m.chat}: ${m.textos.join('. ')}`); });
+    (r.mensajes || []).filter(m => !/whatsapp/i.test(m.chat)).forEach(m => { anotar('whatsapp de ' + m.chat);   // los avisos propios de WhatsApp («Sesión cerrada…») no son chats colaWa.push(`WhatsApp de ${m.chat}: ${m.textos.join('. ')}`); });
     // No interrumpe si Morsis está esperando un «sí» (llamada o WhatsApp por confirmar): lo lee después
     const pend = ((herramientas.find(x => x.nombre === 'llamar') || {}).estado || {}).pendiente;
     const esperandoSi = pend && Date.now() < pend.hasta;

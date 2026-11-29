@@ -871,7 +871,7 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
           parameters: { type: 'object', properties: {} } },
         ejecutar: async () => {
           if (!(await celular.whatsappAcceso())) return { error: 'Para leer tus WhatsApp, activá «En el mostrador: leeme los WhatsApp» en Ajustes, y en tu celu instalá Morsis en modo puente.' };
-          let chats; try { chats = await celular.whatsappPendientes(); } catch (_) { return { error: 'No pude ver los mensajes ahora.' }; }
+          let chats; try { chats = (await celular.whatsappPendientes()).filter(c => !/whatsapp/i.test(c.chat)); } catch (_) { return { error: 'No pude ver los mensajes ahora.' }; }
           return { chats, estilo_del_dueno: celular.estilo() || 'corto, informal, rioplatense' };
         }
       }, {
