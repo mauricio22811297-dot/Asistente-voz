@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Morsis</string>
+    <string name="accesibilidad_descripcion">Morsis toca «Enviar» en WhatsApp solo en los mensajes nuevos que confirmaste por voz, durante 15 segundos después de abrir ese chat. Solo recibe información de WhatsApp: no mira ni toca otras apps. Se puede pausar desde Morsis → Ajustes → WhatsApp.</string>
 </resources>

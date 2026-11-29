@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v57</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v58</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -103,6 +103,11 @@
       <button type="button" id="a-wapermiso" class="secundario" style="margin:4px 0;">Dar permiso de notificaciones</button>
       <button type="button" id="a-waarchivos" class="secundario" style="margin:4px 0;" hidden>Dar permiso de archivos (para escuchar los audios)</button>
       <button type="button" id="a-wacontactos" class="secundario" style="margin:4px 0;" hidden>Dar permiso de contactos (para mandar mensajes nuevos)</button>
+      <div id="a-waenvio" hidden style="margin-top:6px;">
+        <p class="ayuda" id="a-waenvioestado"></p>
+        <button type="button" id="a-waenviopermiso" class="secundario" style="margin:4px 0;">Activar «enviar solo» (Accesibilidad → Morsis)</button>
+        <div class="opcion"><input type="checkbox" id="a-waenviopausa"><label for="a-waenviopausa">Pausar «enviar solo» (por ejemplo, para entrar al banco)</label></div>
+      </div>
       <label class="campo" for="a-estilo">Cómo escribo yo (para contestar como si fuera yo)</label>
       <textarea id="a-estilo" rows="2" placeholder="Ej: corto, sin saludo largo, tuteo, uso «dale», «abrazo», «te lo dejo apartado»"></textarea>
     </div>
@@ -151,9 +156,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=57"></script>
-<script src="nucleo.js?v=57"></script>
-<script src="detector.js?v=57"></script>
+<script src="nativo.js?v=58"></script>
+<script src="nucleo.js?v=58"></script>
+<script src="detector.js?v=58"></script>
 <script>
 (function(){
   'use strict';
@@ -798,10 +803,22 @@
     $('a-waarchivos').hidden = !puente || arch;
     if (puente && ok && !arch) $('a-waestado').textContent += ' Para que también pase los audios, falta el permiso de archivos.';
     $('a-wacontactos').hidden = !puente;
+    if (typeof MorsisNativo.envioActivo === 'function'){
+      $('a-waenvio').hidden = !puente;
+      const activo = MorsisNativo.envioActivo();
+      $('a-waenviopausa').checked = MorsisNativo.envioPausado();
+      $('a-waenvioestado').textContent = activo ? '✅ «Enviar solo» activo: los mensajes nuevos que confirmás por voz salen sin tocar nada (con el celu desbloqueado).'
+        : 'Para que los mensajes nuevos salgan solos: tocá el botón → «Apps instaladas» (o «Servicios descargados») → «Morsis: enviar WhatsApp por voz» → activalo. Si dice «configuración restringida», mirá la ayuda.';
+      $('a-waenviopermiso').hidden = activo;
+    }
   }
   if (NATIVO && typeof MorsisNativo.whatsappPermiso === 'function'){
     $('a-wapermiso').addEventListener('click', () => { MorsisNativo.whatsappPermiso(); setTimeout(pintarWhatsapp, 8000); });
     $('a-puentewa').addEventListener('change', pintarWhatsapp);
+    if (typeof MorsisNativo.envioPermiso === 'function'){
+      $('a-waenviopermiso').addEventListener('click', () => { MorsisNativo.envioPermiso(); setTimeout(pintarWhatsapp, 8000); });
+      $('a-waenviopausa').addEventListener('change', () => MorsisNativo.envioPausar($('a-waenviopausa').checked));
+    }
     $('a-wacontactos').addEventListener('click', () => {
       let r = {}; try{ r = JSON.parse(MorsisNativo.contactos('prueba')); }catch(_){}
       $('a-waestado').textContent = r && r.error === 'permiso' ? '📇 Aceptá el permiso de contactos en el cartel que apareció.' : '✅ Morsis ya tiene permiso para ver tus contactos.';

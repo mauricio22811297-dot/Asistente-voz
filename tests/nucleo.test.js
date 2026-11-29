@@ -514,6 +514,6 @@ test('WhatsApp nuevo por el celu puente', async () => {
   const r = await h.find(x => x.nombre === 'mandar_whatsapp').ejecutar({ a: 'Nico', mensaje: 'Paso a las 8' });
   assert.equal(r.pregunta, '¿Le mando a Nico por WhatsApp: «Paso a las 8»?');
   assert.equal(pedidos.length, 0);
-  assert.equal((await N.respuestaRapida('sí', h)).texto, 'Listo: en tu celu te apareció el mensaje para Nicolás. Tocalo y dale enviar.');
+  assert.equal((await N.respuestaRapida('sí', h)).texto, 'Te dejé el mensaje para Nicolás en tu celu: tocá el aviso y dale enviar.');
   assert.deepEqual(pedidos, [['Nico', 'Paso a las 8']]);
 });

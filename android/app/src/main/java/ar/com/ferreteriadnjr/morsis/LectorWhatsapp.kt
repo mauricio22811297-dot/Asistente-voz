@@ -159,6 +159,18 @@ class LectorWhatsapp : NotificationListenerService() {
         val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { try { packageManager.getPackageInfo(it, 0); true } catch (_: Exception) { false } }
         val abrir = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$n?text=" + android.net.Uri.encode(texto))).apply { if (pkg != null) setPackage(pkg) }
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Con «Accesibilidad» activo, el celu desbloqueado y sin pausa: se abre el chat y Morsis toca «Enviar»
+        val km = getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager
+        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        val motivo = when {
+            !EnviadorWhatsapp.activo(this) -> "sin_accesibilidad"
+            EnviadorWhatsapp.pausado(this) -> "pausado"
+            km.isKeyguardLocked || !pm.isInteractive -> "bloqueado"
+            else -> null
+        }
+        if (motivo == null) {
+            if (EnviadorWhatsapp.enviar(Intent(abrir), texto)) return JSONObject().put("ok", true).put("contacto", m.first).put("enviado", true).toString()
+        }
         val pi = PendingIntent.getActivity(this, n.hashCode(), abrir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         nm.createNotificationChannel(android.app.NotificationChannel("morsis_wa", "Mensajes de Morsis para enviar", android.app.NotificationManager.IMPORTANCE_HIGH))
@@ -168,7 +180,7 @@ class LectorWhatsapp : NotificationListenerService() {
             .setContentText(texto).setStyle(Notification.BigTextStyle().bigText(texto))
             .setContentIntent(pi).setAutoCancel(true).build()
         nm.notify(n.hashCode(), aviso)
-        return JSONObject().put("ok", true).put("contacto", m.first).toString()
+        return JSONObject().put("ok", true).put("contacto", m.first).put("enviado", false).put("motivo", motivo ?: "no_salio").toString()
     }
 
     override fun onListenerDisconnected() { conectado = false; instancia = null }

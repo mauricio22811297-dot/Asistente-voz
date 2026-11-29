@@ -617,7 +617,9 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
         const p = cel.ejecutar;
         if (p.tipo === 'nuevo') {
           const r = await c.whatsappNuevo(p.a, p.mensaje);
-          if (r && r.ok) return { texto: `Listo: en tu celu te apareció el mensaje para ${r.contacto || p.nombre}. Tocalo y dale enviar.` };
+          if (r && r.ok && r.enviado) return { texto: `Listo, le mandé el WhatsApp a ${r.contacto || p.nombre}.` };
+          if (r && r.ok) return { texto: `Te dejé el mensaje para ${r.contacto || p.nombre} en tu celu: tocá el aviso y dale enviar.`
+            + (r.motivo === 'bloqueado' ? ' No salió solo porque tu celu estaba bloqueado.' : r.motivo === 'pausado' ? ' «Enviar solo» está en pausa.' : r.motivo === 'no_salio' ? ' Intenté mandarlo solo pero no pude.' : '') };
           return { texto: r && r.error === 'sin_contacto' ? `No encontré a ${p.nombre} en los contactos de tu celu.`
             : r && r.error === 'permiso_contactos' ? 'En tu celu falta el permiso de contactos para Morsis: abrí Morsis ahí y aceptalo.'
             : r && r.error === 'numero' ? `No entiendo el número de ${r.contacto || p.nombre} en tus contactos.`
