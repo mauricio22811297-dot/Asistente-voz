@@ -856,8 +856,16 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
           if (celular.whatsappNuevo && celular.whatsappAcceso && (await celular.whatsappAcceso())) {
             const a = String((args && args.a) || '').trim().slice(0, 80);
             if (!a) return { error: 'Falta a quién.' };
-            estado.pendiente = { tipo: 'nuevo', nombre: a, a, mensaje, hasta: Date.now() + 90000 };
-            return { pregunta: `¿Le mando a ${a} por WhatsApp: «${mensaje}»?` };
+            // Se busca primero en los contactos del celu del dueño, para confirmar con el NOMBRE REAL
+            const b = celular.whatsappContacto ? await celular.whatsappContacto(a) : { ok: true, contacto: a };
+            if (b && b.error === 'sin_contacto') return { error: (b.parecidos && b.parecidos.length)
+              ? `No encontré a «${a}» en tus contactos. Los más parecidos son: ${b.parecidos.join(', ')}. ¿Es alguno de esos?` : `No encontré a «${a}» en los contactos de tu celu.` };
+            if (b && b.error === 'permiso_contactos') return { error: 'En tu celu falta el permiso de contactos para Morsis.' };
+            if (b && b.error === 'sin_puente') return { error: 'Tu celu no está conectado: fijate que tenga internet y Morsis en modo puente.' };
+            if (!b || !b.ok) return { error: 'No pude buscar el contacto en tu celu. Probá de nuevo.' };
+            const quien = b.contacto || a;
+            estado.pendiente = { tipo: 'nuevo', nombre: quien, a: quien, mensaje, hasta: Date.now() + 90000 };
+            return { pregunta: `¿Le mando a ${quien} por WhatsApp: «${mensaje}»?` };
           }
           const p = buscarPersona(args && args.a);
           if (p.error) return p;

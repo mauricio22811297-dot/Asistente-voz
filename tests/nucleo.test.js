@@ -509,11 +509,14 @@ test('WhatsApp nuevo por el celu puente', async () => {
   const pedidos = [];
   const celular = { musica: () => ({}), media: () => ({}), contactos: () => [], llamar: () => ({}), whatsapp: () => ({ error: 'sin_whatsapp' }), eventos: () => [], crearEvento: () => ({}),
     whatsappAcceso: () => true, whatsappPendientes: () => [], estilo: () => '', whatsappResponder: () => ({}),
-    whatsappNuevo: async (a, t) => { pedidos.push([a, t]); return { ok: true, contacto: 'Nicolás' }; } };
+    whatsappNuevo: async (a, t) => { pedidos.push([a, t]); return { ok: true, contacto: 'Nicolás' }; },
+    whatsappContacto: async a => /nico/i.test(a) ? { ok: true, contacto: 'Nicolás' } : { error: 'sin_contacto', parecidos: ['Nicolás', 'Nina'] } };
   const h = N.crearHerramientas({ celular, ahora: () => new Date(), pedirJSON: async () => null, listas: N.crearListas({}), temporizadores: { poner() {}, cancelarTodos() { return 0; } }, config: {} });
   const r = await h.find(x => x.nombre === 'mandar_whatsapp').ejecutar({ a: 'Nico', mensaje: 'Paso a las 8' });
-  assert.equal(r.pregunta, '¿Le mando a Nico por WhatsApp: «Paso a las 8»?');
+  assert.equal(r.pregunta, '¿Le mando a Nicolás por WhatsApp: «Paso a las 8»?');
+  assert.match((await h.find(x => x.nombre === 'mandar_whatsapp').ejecutar({ a: 'Gese', mensaje: 'hola' })).error, /Los más parecidos son: Nicolás, Nina/);
+  await h.find(x => x.nombre === 'mandar_whatsapp').ejecutar({ a: 'Nico', mensaje: 'Paso a las 8' });
   assert.equal(pedidos.length, 0);
   assert.equal((await N.respuestaRapida('sí', h)).texto, 'Te dejé el mensaje para Nicolás en tu celu: tocá el aviso y dale enviar.');
-  assert.deepEqual(pedidos, [['Nico', 'Paso a las 8']]);
+  assert.deepEqual(pedidos, [['Nicolás', 'Paso a las 8']]);
 });

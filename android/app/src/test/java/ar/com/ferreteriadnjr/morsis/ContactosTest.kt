@@ -21,5 +21,9 @@ class ContactosTest {
         assertTrue(Contactos.puntaje("juan perez", "juan perez") == 1.0)
         assertTrue(Contactos.puntaje("manzoro", "manzorro") >= 0.8)
         assertTrue(Contactos.puntaje("manzorro", "maria gomez") < 0.6)
+        // Por cómo suena: el dictado escribe «Gese», «Jesé» o «Yese»
+        assertTrue(Contactos.puntaje("gese", "jese") >= 0.95)
+        assertTrue(Contactos.puntaje("yese", "jese perez") >= 0.9)
+        assertTrue(Contactos.puntaje("biki", "vicky") >= 0.75)
     }
 }

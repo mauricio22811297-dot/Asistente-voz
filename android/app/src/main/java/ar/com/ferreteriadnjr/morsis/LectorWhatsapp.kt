@@ -133,15 +133,48 @@ class LectorWhatsapp : NotificationListenerService() {
                     val lista = r.optJSONArray("responder") ?: JSONArray()
                     for (i in 0 until lista.length()) {
                         val item = lista.getJSONObject(i)
-                        val res = JSONObject(if (item.optString("tipo") == "nuevo") mensajeNuevo(item.optString("a"), item.optString("texto"))
-                                             else responder(this, item.optString("chat"), item.optString("texto")))
-                        pedir("POST", "/api/morsis/wa/resultado", JSONObject().put("id", item.optInt("id")).put("ok", res.optBoolean("ok"))
-                            .put("error", res.optString("error")).put("contacto", res.optString("contacto")))
+                        val res = JSONObject(when (item.optString("tipo")) {
+                            "nuevo" -> mensajeNuevo(item.optString("a"), item.optString("texto"))
+                            "buscar" -> buscarParaConfirmar(item.optString("a"))
+                            else -> responder(this, item.optString("chat"), item.optString("texto"))
+                        })
+                        val vuelta = JSONObject().put("id", item.optInt("id")).put("ok", res.optBoolean("ok"))
+                            .put("error", res.optString("error")).put("contacto", res.optString("contacto"))
+                        if (res.has("enviado")) vuelta.put("enviado", res.optBoolean("enviado"))
+                        if (res.has("motivo")) vuelta.put("motivo", res.optString("motivo"))
+                        if (res.has("parecidos")) vuelta.put("parecidos", res.optJSONArray("parecidos"))
+                        pedir("POST", "/api/morsis/wa/resultado", vuelta)
                     }
                 } catch (_: Exception) { try { Thread.sleep(5_000) } catch (_: Exception) { } }
             }
         }
     }
+    /** El contacto que más se parece (o null) y los nombres más parecidos, para preguntar «¿quisiste decir…?». */
+    private fun buscarContacto(a: String): Pair<Triple<String, String, Double>?, List<String>> {
+        val q = Palabra.normal(a)
+        val todos = ArrayList<Triple<String, String, Double>>()
+        contentResolver.query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val nombre = c.getString(0) ?: continue; val numero = c.getString(1) ?: continue
+                todos.add(Triple(nombre, numero, if (nombre.trim() == a.trim()) 1.0 else Contactos.puntaje(q, Palabra.normal(nombre))))
+            }
+        }
+        val orden = todos.sortedByDescending { it.third }
+        val mejor = orden.firstOrNull { it.third >= 0.6 }
+        val parecidos = orden.filter { it.third >= 0.35 }.map { it.first }.distinct().take(3)
+        return Pair(mejor, parecidos)
+    }
+
+    /** Para confirmar con el nombre real antes de mandar. */
+    private fun buscarParaConfirmar(a: String): String {
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return JSONObject().put("error", "permiso_contactos").toString()
+        val (m, parecidos) = buscarContacto(a)
+        return if (m != null) JSONObject().put("ok", true).put("contacto", m.first).put("parecidos", JSONArray(parecidos)).toString()
+               else JSONObject().put("error", "sin_contacto").put("parecidos", JSONArray(parecidos)).toString()
+    }
+
     /**
      * Mensaje NUEVO a un contacto de este celu: WhatsApp no deja que otra app lo mande sola, así que se deja un aviso
      * "Mensaje para Nico — tocá para enviar" que abre el chat con el texto ya escrito.
@@ -149,17 +182,8 @@ class LectorWhatsapp : NotificationListenerService() {
     private fun mensajeNuevo(a: String, texto: String): String {
         if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             return JSONObject().put("error", "permiso_contactos").toString()
-        val q = Palabra.normal(a)
-        var mejor: Triple<String, String, Double>? = null
-        contentResolver.query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { c ->
-            while (c.moveToNext()) {
-                val nombre = c.getString(0) ?: continue; val numero = c.getString(1) ?: continue
-                val p = Contactos.puntaje(q, Palabra.normal(nombre))
-                if (p >= 0.6 && (mejor == null || p > mejor!!.third)) mejor = Triple(nombre, numero, p)
-            }
-        }
-        val m = mejor ?: return JSONObject().put("error", "sin_contacto").toString()
+        val (m, parecidos) = buscarContacto(a)
+        if (m == null) return JSONObject().put("error", "sin_contacto").put("parecidos", JSONArray(parecidos)).toString()
         val n = Contactos.internacional(m.second) ?: return JSONObject().put("error", "numero").put("contacto", m.first).toString()
         val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { try { packageManager.getPackageInfo(it, 0); true } catch (_: Exception) { false } }
         val abrir = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$n?text=" + android.net.Uri.encode(texto))).apply { if (pkg != null) setPackage(pkg) }

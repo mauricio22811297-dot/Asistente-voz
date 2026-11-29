@@ -154,8 +154,17 @@ class Acciones(private val act: MainActivity) {
 
 /** Matemática de contactos (sin Android, para probarla en la compu). */
 object Contactos {
-    /** 0 a 1: qué tanto se parece lo pedido a un nombre de contacto (por palabra, tolerando errores). */
-    fun puntaje(pedido: String, nombre: String): Double {
+    /** Cómo SUENA en castellano: «Gese», «Jesé» y «Yese» quedan iguales; «Vicky» y «Biki» también. */
+    fun fonetica(t: String): String = t
+        .replace("ll", "y").replace(Regex("gu(?=[ei])"), "g").replace(Regex("g(?=[ei])"), "j")
+        .replace(Regex("c(?=[ei])"), "s").replace("z", "s").replace("qu", "k").replace(Regex("c(?=[aou ]|$)"), "k")
+        .replace("ck", "k").replace(Regex("y(?= |$)"), "i").replace("v", "b").replace("w", "u").replace("h", "").replace(Regex("^y(?=[aeiou])"), "j").replace(Regex(" y(?=[aeiou])"), " j")
+        .replace(Regex("(.)\\1"), "$1")
+
+    /** 0 a 1: qué tanto se parece lo pedido a un nombre de contacto (por palabra y por cómo suena, tolerando errores). */
+    fun puntaje(pedido: String, nombre: String): Double = maxOf(puntajeTexto(pedido, nombre), puntajeTexto(fonetica(pedido), fonetica(nombre)))
+
+    private fun puntajeTexto(pedido: String, nombre: String): Double {
         if (nombre.isBlank()) return 0.0
         if (nombre == pedido) return 1.0
         if (nombre.contains(pedido) && pedido.length >= 3) return 0.95
