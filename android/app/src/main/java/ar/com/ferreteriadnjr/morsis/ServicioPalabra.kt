@@ -163,13 +163,12 @@ class ServicioPalabra : Service(), RecognitionListener {
     private fun huellaPersona(audio: ShortArray): DoubleArray? = synchronized(lockDueno) {
         val r = recDueno ?: return null
         try {
-            r.acceptWaveForm(audio, audio.size)
-            VozDueno.deJson(r.finalResult) ?: run {
-                // Una sola palabra a veces es muy corta para la huella: se prueba con la misma palabra 3 veces seguidas.
-                val triple = ShortArray(audio.size * 3) { audio[it % audio.size] }
-                r.acceptWaveForm(triple, triple.size)
-                VozDueno.deJson(r.finalResult)
-            }
+            // El modelo de voces necesita varios segundos de voz para sacar la huella, y «Morsis» dura medio segundo:
+            // se repite la misma palabra hasta llegar a unos 6 segundos (la voz es la misma, así que la huella también).
+            val largo = maxOf(audio.size, VozPropia.TASA * 6)
+            val repetido = ShortArray(largo) { audio[it % audio.size] }
+            r.acceptWaveForm(repetido, repetido.size)
+            VozDueno.deJson(r.finalResult)
         } catch (_: Exception) { null }
     }
 
