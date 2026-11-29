@@ -202,6 +202,9 @@ class LectorWhatsapp : NotificationListenerService() {
         if (sbn.packageName !in PAQUETES) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        // Solo mensajes de chats: los avisos propios de WhatsApp ("Sesión cerrada", copias de seguridad, llamadas…) no
+        if (n.category != null && n.category != Notification.CATEGORY_MESSAGE) return
+        if (n.category == null && n.extras.getParcelableArray(Notification.EXTRA_MESSAGES) == null) return
         val ex = n.extras
         if (ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return
         val titulo = (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.trim() ?: return
