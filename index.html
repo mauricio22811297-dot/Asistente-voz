@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v64</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v65</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -108,6 +108,8 @@
         <button type="button" id="a-waenviopermiso" class="secundario" style="margin:4px 0;">Activar «enviar solo» (Accesibilidad → Morsis)</button>
         <div class="opcion"><input type="checkbox" id="a-waenviopausa"><label for="a-waenviopausa">Pausar «enviar solo» (por ejemplo, para entrar al banco)</label></div>
       </div>
+      <label class="campo" for="a-waprivados">No leer en voz alta los mensajes de (solo avisa «tenés un WhatsApp de…»)</label>
+      <input id="a-waprivados" placeholder="Ej: Ge, Mamá, Eugenia (separados por coma)">
       <label class="campo" for="a-estilo">Cómo escribo yo (para contestar como si fuera yo)</label>
       <textarea id="a-estilo" rows="2" placeholder="Ej: corto, sin saludo largo, tuteo, uso «dale», «abrazo», «te lo dejo apartado»"></textarea>
     </div>
@@ -156,9 +158,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=64"></script>
-<script src="nucleo.js?v=64"></script>
-<script src="detector.js?v=64"></script>
+<script src="nativo.js?v=65"></script>
+<script src="nucleo.js?v=65"></script>
+<script src="detector.js?v=65"></script>
 <script>
 (function(){
   'use strict';
@@ -802,7 +804,7 @@
   const dlg = $('dlg-ajustes');
   function abrirAjustes(){
     $('a-clave').value = config.clave; $('a-nombre').value = config.nombre; $('a-lugar').value = config.lugar;
-    $('a-palabra').value = config.palabra; $('a-sensibilidad').value = config.sensibilidad || 'media'; $('a-sistema').value = config.sistema; $('a-codigo').value = config.codigo; $('a-compu').value = config.compu || ''; $('a-tomtom').value = config.tomtom || ''; $('a-cuotas').value = config.cuotas || ''; $('a-avisos').checked = config.avisos !== false; $('a-sinpitidos').checked = !!config.sinPitidos; $('a-errordetector').textContent = config.errorDetector ? '⚠️ Último error del detector: ' + config.errorDetector : ''; pintarAprendidas(); pintarMuestras(); $('a-voz').checked = !!config.voz; $('a-seguir').checked = !!config.seguirEscuchando; $('a-solomivoz').checked = !!config.soloMiVoz; $('a-leerwa').checked = !!config.leerWhatsapp; $('a-puentewa').checked = !!config.puenteWhatsapp; $('a-estilo').value = config.estilo || ''; pintarWhatsapp(); $('a-pantalla').checked = !!config.pantalla; $('a-msg').textContent = '';
+    $('a-palabra').value = config.palabra; $('a-sensibilidad').value = config.sensibilidad || 'media'; $('a-sistema').value = config.sistema; $('a-codigo').value = config.codigo; $('a-compu').value = config.compu || ''; $('a-tomtom').value = config.tomtom || ''; $('a-cuotas').value = config.cuotas || ''; $('a-avisos').checked = config.avisos !== false; $('a-sinpitidos').checked = !!config.sinPitidos; $('a-errordetector').textContent = config.errorDetector ? '⚠️ Último error del detector: ' + config.errorDetector : ''; pintarAprendidas(); pintarMuestras(); $('a-voz').checked = !!config.voz; $('a-seguir').checked = !!config.seguirEscuchando; $('a-solomivoz').checked = !!config.soloMiVoz; $('a-leerwa').checked = !!config.leerWhatsapp; $('a-puentewa').checked = !!config.puenteWhatsapp; $('a-estilo').value = config.estilo || ''; $('a-waprivados').value = config.waPrivados || ''; pintarWhatsapp(); $('a-pantalla').checked = !!config.pantalla; $('a-msg').textContent = '';
     if (!dlg.open) dlg.showModal();
   }
   $('btn-ajustes').addEventListener('click', abrirAjustes);
@@ -855,7 +857,7 @@
     $('a-borrarmuestras').addEventListener('click', () => { if (confirm('¿Borrar tus grabaciones de la palabra?')){ MorsisNativo.borrarMuestras(); setTimeout(() => pintarMuestras(), 400); } });
   }
   // Pasar los ajustes de un aparato a otro (por ejemplo, de Chrome a la app de Android) copiando y pegando.
-  const AJUSTES_QUE_PASAN = ['clave', 'nombre', 'lugar', 'lat', 'lon', 'sistema', 'codigo', 'compu', 'tomtom', 'cuotas', 'palabra', 'aprendidas', 'avisos', 'voz', 'pantalla', 'manosLibres', 'sensibilidad', 'seguirEscuchando', 'soloMiVoz', 'leerWhatsapp', 'estilo'];   // puenteWhatsapp NO pasa: es de cada celu
+  const AJUSTES_QUE_PASAN = ['clave', 'nombre', 'lugar', 'lat', 'lon', 'sistema', 'codigo', 'compu', 'tomtom', 'cuotas', 'palabra', 'aprendidas', 'avisos', 'voz', 'pantalla', 'manosLibres', 'sensibilidad', 'seguirEscuchando', 'soloMiVoz', 'leerWhatsapp', 'estilo', 'waPrivados'];   // puenteWhatsapp NO pasa: es de cada celu
   $('a-diagnostico').addEventListener('click', async () => {
     const t0 = diagnostico.length ? diagnostico[0][0] : Date.now();
     const hora = new Date(t0).toLocaleTimeString('es-AR');
@@ -899,7 +901,7 @@
       }catch(_){ msg.textContent = 'No pude buscar la ciudad (¿sin internet?).'; return; }
     }
     config.clave = $('a-clave').value.trim(); config.nombre = $('a-nombre').value.trim();
-    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.puenteWhatsapp = $('a-puentewa').checked; if (config.puenteWhatsapp){ config.leerWhatsapp = false; config.manosLibres = false; config.avisos = false; if (NATIVO){ MorsisNativo.escucharPalabra(false); try{ MorsisNativo.contactos('permiso'); }catch(_){} } try{ pintarModo(); }catch(_){} } config.estilo = $('a-estilo').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
+    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.puenteWhatsapp = $('a-puentewa').checked; if (config.puenteWhatsapp){ config.leerWhatsapp = false; config.manosLibres = false; config.avisos = false; if (NATIVO){ MorsisNativo.escucharPalabra(false); try{ MorsisNativo.contactos('permiso'); }catch(_){} } try{ pintarModo(); }catch(_){} } config.estilo = $('a-estilo').value.trim().slice(0, 300); config.waPrivados = $('a-waprivados').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
     guardarConfig(); aplicarPantalla(); pintarModo(); dlg.close(); iniciarFondo();
     mensaje('ia', config.clave ? 'Listo, guardé tus ajustes.' : 'Guardé tus ajustes, pero todavía falta la clave de Google.');
   });
@@ -946,7 +948,18 @@
     let r; try{ r = await pedirWa('GET', 'nuevos' + (waDesde === null ? '' : '?desde=' + waDesde)); }catch(_){ return; }
     waDesde = r.ultimo;
     // los avisos propios de WhatsApp («Sesión cerrada…») no son chats
-    (r.mensajes || []).filter(m => !/whatsapp/i.test(m.chat)).forEach(m => { anotar('whatsapp de ' + m.chat); colaWa.push(`WhatsApp de ${m.chat}: ${m.textos.join('. ')}`); });
+    const llegados = (r.mensajes || []).filter(m => !/whatsapp/i.test(m.chat));
+    llegados.forEach(m => anotar('whatsapp de ' + m.chat));
+    // Se junta por chat (varios mensajes seguidos de la misma persona = uno solo)
+    const porChat = new Map();
+    llegados.forEach(m => porChat.set(m.chat, (porChat.get(m.chat) || []).concat(m.textos)));
+    const privados = String(config.waPrivados || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+    const esPrivado = chat => privados.some(p => chat.toLowerCase().includes(p));
+    if (porChat.size > 3){
+      // Muchos de golpe: se avisa de quiénes, sin leer todo
+      const nombres = [...porChat.keys()];
+      colaWa.push(`Tenés WhatsApp nuevos de ${nombres.slice(0, 5).join(', ')}${nombres.length > 5 ? ' y ' + (nombres.length - 5) + ' más' : ''}. Pedime «leeme el de» alguno si querés`);
+    } else porChat.forEach((textos, chat) => colaWa.push(esPrivado(chat) ? `Tenés un WhatsApp de ${chat}` : `WhatsApp de ${chat}: ${textos.slice(-4).join('. ')}`));
     // No interrumpe si Morsis está esperando un «sí» (llamada o WhatsApp por confirmar): lo lee después
     const pend = ((herramientas.find(x => x.nombre === 'llamar') || {}).estado || {}).pendiente;
     const esperandoSi = pend && Date.now() < pend.hasta;

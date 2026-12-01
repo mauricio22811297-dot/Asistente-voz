@@ -124,6 +124,8 @@ class LectorWhatsapp : NotificationListenerService() {
     override fun onListenerConnected() {
         instancia = this
         conectado = true
+        // Lo que ya estaba en la cortina al conectarse NO es nuevo: se marca como visto para no mandar todo de golpe
+        try { activeNotifications?.forEach { marcarVisto(it) } } catch (_: Exception) { }
         // Espera respuestas del mostrador y las manda desde el aviso de WhatsApp
         thread(name = "puente-whatsapp") {
             while (conectado) {
@@ -222,6 +224,17 @@ class LectorWhatsapp : NotificationListenerService() {
     override fun onListenerDisconnected() { conectado = false; instancia = null }
     override fun onDestroy() { conectado = false; super.onDestroy() }
 
+    private fun marcarVisto(sbn: StatusBarNotification) {
+        if (sbn.packageName !in PAQUETES) return
+        val ex = sbn.notification.extras
+        val titulo = (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: ex.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.trim() ?: return
+        val lista = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+        synchronized(vistos) {
+            if (lista != null) for (b in lista) { val m = b as? Bundle ?: continue; vistos.add("$titulo|${m.getLong("time")}|${m.getCharSequence("text")}") }
+            else vistos.add("$titulo|${sbn.postTime}|${ex.getCharSequence(Notification.EXTRA_TEXT)}")
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName !in PAQUETES) return
         val n = sbn.notification
@@ -243,6 +256,7 @@ class LectorWhatsapp : NotificationListenerService() {
             @Suppress("DEPRECATION")
             if (m.getCharSequence("sender") == null && m.get("sender_person") == null) continue
             val tiempo = m.getLong("time")
+            if (tiempo > 0 && System.currentTimeMillis() - tiempo > 10 * 60 * 1000) continue   // mensajes viejos (más de 10 min): no
             val clave = "$titulo|$tiempo|$t"
             if (synchronized(vistos) { vistos.add(clave) }) textos.add(t)
         } else {
