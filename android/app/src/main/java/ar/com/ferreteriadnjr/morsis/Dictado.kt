@@ -16,13 +16,16 @@ import org.json.JSONObject
 class Dictado(private val ctx: Context, private val puente: Puente) {
     private var rec: SpeechRecognizer? = null
     private var id = ""
+    // Para el diagnóstico: si el dictado de Google oyó algo de voz y qué tan fuerte llegó el sonido.
+    private var huboVoz = false
+    private var nivelMax = -100f
 
     fun empezar(nuevo: String, lang: String) {
         if (rec != null) cancelar()
         id = nuevo
         ServicioPalabra.instancia?.enUso(true)
         // Un instante para que el detector termine de soltar el micrófono.
-        puente.main.postDelayed({ if (id == nuevo) arrancar(nuevo, lang) }, 300)
+        puente.main.postDelayed({ if (id == nuevo) arrancar(nuevo, lang) }, 500)
     }
 
     private fun arrancar(esteId: String, lang: String) {
@@ -31,10 +34,11 @@ class Dictado(private val ctx: Context, private val puente: Puente) {
         }
         val r = SpeechRecognizer.createSpeechRecognizer(ctx)
         rec = r
+        huboVoz = false; nivelMax = -100f
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { evento(esteId, "start") }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBeginningOfSpeech() { huboVoz = true }
+            override fun onRmsChanged(rmsdB: Float) { if (rmsdB > nivelMax) nivelMax = rmsdB }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -55,6 +59,10 @@ class Dictado(private val ctx: Context, private val puente: Puente) {
                     SpeechRecognizer.ERROR_AUDIO -> "audio-capture"
                     else -> "aborted"
                 }
+                // Al diagnóstico: código de Android, si oyó voz y el nivel más alto (si nunca pasa de ~2 dB, al dictado
+                // le llega silencio: otro programa tiene el micrófono o falta el permiso del micrófono de Google).
+                puente.emitir(JSONObject().put("tipo", "oido").put("final", false).put("texto",
+                    "🎤 dictado: código $error · " + (if (huboVoz) "oyó voz" else "no oyó voz") + " · nivel máx " + Math.round(nivelMax) + " dB"))
                 evento(esteId, "error", error = e)
                 terminar(esteId)
             }

@@ -123,6 +123,7 @@ class ServicioPalabra : Service(), RecognitionListener {
     // ------------------------------------------------------------------ «Solo mi voz»
     private fun avisarDueno(texto: String) {
         MainActivity.actual?.puente?.emitir(JSONObject().put("tipo", "dueno").put("texto", texto))
+        if (!texto.contains("%")) oido("👤 " + texto, false)   // también queda en el diagnóstico
     }
 
     /** Baja (una vez) el modelo de voces y arma las huellas del dueño con el audio de las muestras. */
@@ -163,12 +164,25 @@ class ServicioPalabra : Service(), RecognitionListener {
     private fun huellaPersona(audio: ShortArray): DoubleArray? = synchronized(lockDueno) {
         val r = recDueno ?: return null
         try {
-            // El modelo de voces necesita varios segundos de voz para sacar la huella, y «Morsis» dura medio segundo:
-            // se repite la misma palabra hasta llegar a unos 6 segundos (la voz es la misma, así que la huella también).
-            val largo = maxOf(audio.size, VozPropia.TASA * 6)
-            val repetido = ShortArray(largo) { audio[it % audio.size] }
-            r.acceptWaveForm(repetido, repetido.size)
-            VozDueno.deJson(r.finalResult)
+            try { r.reset() } catch (_: Exception) { }
+            // El modelo de voces necesita varios segundos de voz y «Morsis» dura medio segundo: se repite la palabra
+            // (sin el silencio de las puntas) hasta unos 6 s.
+            val voz = VozPropia.recortar(audio)
+            if (voz.size < VozPropia.TASA / 5) return null
+            val largo = maxOf(voz.size, VozPropia.TASA * 6)
+            val repetido = ShortArray(largo) { voz[it % voz.size] }
+            // Se entrega de a medio segundo y se juntan TODAS las huellas que vaya dando: si Vosk cortaba la frase a la
+            // mitad, la huella quedaba en el pedazo de antes y se perdía («solo de 1 pude sacar la huella»).
+            val huellas = ArrayList<DoubleArray>()
+            val paso = VozPropia.TASA / 2
+            var i = 0
+            while (i < repetido.size) {
+                val n = minOf(paso, repetido.size - i)
+                if (r.acceptWaveForm(repetido.copyOfRange(i, i + n), n)) VozDueno.deJson(r.result)?.let { huellas.add(it) }
+                i += n
+            }
+            VozDueno.deJson(r.finalResult)?.let { huellas.add(it) }
+            if (huellas.isEmpty()) null else VozDueno.promedio(huellas)
         } catch (_: Exception) { null }
     }
 
