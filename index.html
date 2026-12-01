@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v65</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v66</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -158,9 +158,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=65"></script>
-<script src="nucleo.js?v=65"></script>
-<script src="detector.js?v=65"></script>
+<script src="nativo.js?v=66"></script>
+<script src="nucleo.js?v=66"></script>
+<script src="detector.js?v=66"></script>
 <script>
 (function(){
   'use strict';
@@ -378,8 +378,8 @@
         whatsappAcceso: () => !!(config.leerWhatsapp && config.codigo && config.sistema),
         whatsappPendientes: async () => { const r = await pedirWa('GET', 'chats'); return r.chats || []; },
         whatsappResponder: async (c, t) => pedirWa('POST', 'responder', { chat: c, texto: t }).catch(() => ({ error: 'red' })),
-        whatsappNuevo: async (a, t) => pedirWa('POST', 'nuevo', { a, texto: t }).catch(() => ({ error: 'red' })),
-        whatsappContacto: async a => pedirWa('POST', 'contacto', { a }).catch(() => ({ error: 'red' })),
+        whatsappNuevo: async (a, t) => { const r = await pedirWa('POST', 'nuevo', { a, texto: t }).catch(() => ({ error: 'red' })); anotar('manda whatsapp a «' + a + '» → ' + JSON.stringify(r)); return r; },
+        whatsappContacto: async a => { const r = await pedirWa('POST', 'contacto', { a }).catch(() => ({ error: 'red' })); anotar('busca contacto «' + a + '» → ' + JSON.stringify(r)); return r; },
         estilo: () => config.estilo || '',
         ...(typeof MorsisNativo.radio === 'function' ? {
           radio: (url, nombre) => MorsisNativo.radio(url, nombre), pararRadio: () => MorsisNativo.pararRadio(), radioSonando: () => MorsisNativo.radioSonando(),
