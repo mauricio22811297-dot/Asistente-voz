@@ -105,6 +105,7 @@ class ServicioPalabra : Service(), RecognitionListener {
         instancia = null
         detenerEscucha()
         try { synchronized(lockDueno) { recDueno?.close(); recDueno = null } } catch (_: Exception) { }
+        try { synchronized(lockVerifica) { recVerifica?.close(); recVerifica = null } } catch (_: Exception) { }
         try { modelo?.close() } catch (_: Exception) { }
         super.onDestroy()
     }
@@ -251,7 +252,28 @@ class ServicioPalabra : Service(), RecognitionListener {
         // Ruidos (silla, estornudo, golpe, perro) no tienen tono de voz: no despiertan aunque se "parezcan"
         val tono = VozPropia.sonoridad(limpio)
         if (tono < 0.25) { oido("🔇 no es voz (tono " + Math.round(tono * 100) + "%)", false); return }
+        // Segunda opinión: el reconocedor de palabras escucha el mismo pedazo y tiene que entender algo parecido a
+        // «Morsis». Una charla se parece en el sonido, pero se transcribe como otras palabras ("y entonces le dije").
+        if (!dijoLaPalabra(audio)) return
         if (esElDueno(limpio)) main.post { despertar() }
+    }
+
+    private val lockVerifica = Any()
+    private var recVerifica: Recognizer? = null
+
+    /** true si Vosk entiende la palabra (o sus parecidas) en el pedazo; si el modelo todavía no está, no se frena. */
+    private fun dijoLaPalabra(audio: ShortArray): Boolean = synchronized(lockVerifica) {
+        val m = modelo ?: return true
+        try {
+            val r = recVerifica ?: Recognizer(m, VozPropia.TASA.toFloat()).also { recVerifica = it }
+            try { r.reset() } catch (_: Exception) { }
+            // Con un poco de silencio al final, para que cierre la frase.
+            val conCola = audio.copyOf(audio.size + VozPropia.TASA / 4)
+            r.acceptWaveForm(conCola, conCola.size)
+            val t = texto(r.finalResult, "text").trim()
+            if (t.isNotEmpty() && palabra.detecta(t)) { oido("✅ entendí «$t»", false); true }
+            else { oido("🔇 no dijo «" + palabraVisible() + "» (entendí «" + t.ifEmpty { "nada" } + "»)", false); false }
+        } catch (_: Exception) { true }
     }
 
 
