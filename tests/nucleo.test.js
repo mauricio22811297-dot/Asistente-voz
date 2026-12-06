@@ -520,3 +520,23 @@ test('WhatsApp nuevo por el celu puente', async () => {
   assert.equal((await N.respuestaRapida('sí', h)).texto, 'Te dejé el mensaje para Nicolás en tu celu: tocá el aviso y dale enviar.');
   assert.deepEqual(pedidos, [['Nicolás', 'Paso a las 8']]);
 });
+
+test('wifi libre: busca, nombra las abiertas y con "sí" abre el panel', async () => {
+  const N = require('../nucleo.js');
+  let abierto = 0, respuesta = { wifi: true, libres: [{ nombre: 'Muni_Libre', senal: 80 }, { nombre: 'Cafe', senal: 20 }], conectado: null };
+  const celular = { wifiLibres: () => respuesta, abrirWifi: () => { abierto++; return { ok: true }; }, media: () => ({ ok: true }), musica: () => ({}), contactos: () => [], llamar: () => ({}), whatsapp: () => ({}), eventos: () => [], crearEvento: () => ({}) };
+  const h = N.crearHerramientas({ celular, ahora: () => new Date(), pedirJSON: async () => null, listas: N.crearListas({}), temporizadores: { poner() {}, cancelarTodos() { return 0; } }, config: {} });
+  const r = async q => (await N.respuestaRapida(q, h) || {}).texto;
+  for (const q of ['buscá wifi libre', 'hay algún wifi gratis', 'buscame una red wifi abierta', 'necesito internet gratis'])
+    assert.match(await r(q), /^Hay 2 WiFi libres: Muni_Libre, Cafe \(señal débil\)\. ¿Te abro/, q);
+  assert.match(await r('sí'), /^Listo, tocá la red/);
+  assert.equal(abierto, 1);
+  assert.match(await r('abrí el wifi'), /^Te abrí el WiFi/);
+  assert.equal(abierto, 2);
+  respuesta = { wifi: false, libres: [] };
+  assert.match(await r('buscá wifi libre'), /apagado/);
+  respuesta = { error: 'permiso', que: 'ubicación' };
+  assert.match(await r('buscá wifi libre'), /la ubicación/);
+  respuesta = { wifi: true, libres: [], conectado: 'Casa' };
+  assert.match(await r('hay wifi libre'), /No encontré WiFi libre cerca; seguís conectado a Casa/);
+});

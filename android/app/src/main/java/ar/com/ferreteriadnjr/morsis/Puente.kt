@@ -61,6 +61,8 @@ class Puente(private val act: MainActivity, private val web: WebView) {
     @JavascriptInterface fun media(accion: String): String = acciones.media(accion)
     @JavascriptInterface fun contactos(nombre: String): String = acciones.contactos(nombre)
     @JavascriptInterface fun llamar(numero: String): String = acciones.llamar(numero)
+    @JavascriptInterface fun wifiLibres(): String = acciones.wifiLibres()
+    @JavascriptInterface fun abrirWifi(): String = acciones.abrirWifi()
     @JavascriptInterface fun whatsapp(numero: String, texto: String): String = acciones.whatsapp(numero, texto)
     @JavascriptInterface fun eventos(desde: String, hasta: String): String = acciones.eventos(desde.toLong(), hasta.toLong())
     @JavascriptInterface fun radio(url: String, nombre: String) {

@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
+import android.net.wifi.WifiManager
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
@@ -34,6 +36,35 @@ class Acciones(private val act: MainActivity) {
     private fun faltaPermiso(que: String) = JSONObject().put("error", "permiso").put("que", que).toString()
     private fun instalada(pkg: String) = try { act.packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
     private fun abrir(i: Intent): Boolean = try { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); main.post { act.startActivity(i) }; true } catch (_: Exception) { false }
+
+    // ------------------------------------------------------------------ WiFi libre
+    /**
+     * {"libres":[{"nombre","senal"}], "conectado":"…" | null, "wifi":true/false}. Android da la lista de la última
+     * búsqueda (pide una nueva, pero limita cuántas por minuto). Para ver los nombres hace falta el permiso de
+     * ubicación y tener la ubicación prendida.
+     */
+    fun wifiLibres(): String {
+        if (!permiso(Manifest.permission.ACCESS_FINE_LOCATION)) return faltaPermiso("ubicación")
+        val wm = act.applicationContext.getSystemService(WifiManager::class.java) ?: return JSONObject().put("error", "sin wifi").toString()
+        val r = JSONObject().put("wifi", wm.isWifiEnabled)
+        if (!wm.isWifiEnabled) return r.put("libres", JSONArray()).toString()
+        try { @Suppress("DEPRECATION") wm.startScan() } catch (_: Exception) { }
+        val redes = try { wm.scanResults.map { Wifi.Red(redNombre(it), it.capabilities ?: "", it.level) } } catch (_: SecurityException) { return faltaPermiso("ubicación") }
+        val lista = JSONArray()
+        Wifi.libres(redes).take(5).forEach { lista.put(JSONObject().put("nombre", it.first).put("senal", it.second)) }
+        @Suppress("DEPRECATION") val actual = wm.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        return r.put("libres", lista).put("conectado", actual ?: JSONObject.NULL).toString()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun redNombre(s: android.net.wifi.ScanResult): String =
+        if (android.os.Build.VERSION.SDK_INT >= 33) (s.wifiSsid?.toString() ?: "").trim('"') else (s.SSID ?: "")
+
+    /** Abre el panel de WiFi (Android 10+ lo muestra encima, sin salir de Morsis). */
+    fun abrirWifi(): String {
+        val i = if (android.os.Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS)
+        return JSONObject().put("ok", abrir(i)).toString()
+    }
 
     // ------------------------------------------------------------------ música
     fun musica(que: String): String {

@@ -615,6 +615,10 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
       if (cel.texto) return cel;
       if (cel.ejecutar) {
         const p = cel.ejecutar;
+        if (p.tipo === 'wifi') {
+          const r = c.abrirWifi ? c.abrirWifi() : null;
+          return { texto: r && r.ok ? 'Listo, tocá la red para conectarte. Si te pide aceptar condiciones, se abre una página: aceptá y listo.' : 'No pude abrir el WiFi.' };
+        }
         if (p.tipo === 'nuevo') {
           const r = await c.whatsappNuevo(p.a, p.mensaje);
           if (r && r.ok && r.enviado) return { texto: `Listo, le mandé el WhatsApp a ${r.contacto || p.nombre}.` };
@@ -637,6 +641,23 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
         const falta = faltaPermiso(r); if (falta) return { texto: falta.error };
         if (r && r.ok) return { texto: p.tipo === 'llamar' ? `Llamando a ${p.nombre}.` : 'Te abrí WhatsApp con el mensaje escrito: tocá enviar.' };
         return { texto: r && r.error === 'sin_whatsapp' ? 'No encontré WhatsApp en este celular.' : r && r.error === 'numero' ? `No entiendo el número de ${p.nombre}.` : 'No pude hacerlo.' };
+      }
+      if (cel.abrirWifi) {
+        const r = c.abrirWifi ? c.abrirWifi() : null;
+        return { texto: r && r.ok ? 'Te abrí el WiFi: tocá la red para conectarte.' : 'Para eso hace falta actualizar la app de Morsis.' };
+      }
+      if (cel.wifi) {
+        if (!c.wifiLibres) return { texto: 'Para buscar WiFi libre hace falta actualizar la app de Morsis.' };
+        const r = c.wifiLibres();
+        const falta = faltaPermiso(r); if (falta) return { texto: falta.error };
+        if (r && r.error) return { texto: 'No pude revisar el WiFi del celu.' };
+        if (r && r.wifi === false) return { texto: 'Tenés el WiFi apagado. Prendelo y pedímelo de nuevo, o decime "abrí el WiFi".' };
+        const ls = (r && r.libres) || [];
+        if (!ls.length) return { texto: 'No encontré WiFi libre cerca' + (r.conectado ? `; seguís conectado a ${r.conectado}` : '') + '. Si recién llegaste, probá en un minuto.' };
+        const nombres = ls.slice(0, 3).map(x => x.nombre + (x.senal < 35 ? ' (señal débil)' : ''));
+        h('llamar').estado.pendiente = { tipo: 'wifi', hasta: Date.now() + 30000 };
+        return { texto: (ls.length === 1 ? 'Hay un WiFi libre: ' : `Hay ${ls.length} WiFi libres: `) + nombres.join(', ')
+          + '. ¿Te abro el WiFi para conectarte? Ojo: en una red abierta no entres al banco.' };
       }
       if (cel.media) {
         if (c.radioSonando && c.radioSonando() && /pausar|siguiente|anterior/.test(cel.media)) { c.pararRadio(); return { texto: 'Listo, apagué la radio.' }; }
@@ -785,7 +806,7 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
    * crearEvento(titulo, inicio, fin) } → objetos (ver Acciones.kt). Llamar y mandar WhatsApp se confirman: la herramienta
    * pregunta "¿Llamo a …?" y deja la acción pendiente; un "sí" en el próximo minuto la hace (ver respuestaRapida).
    */
-  const PERMISOS = { contactos: 'los contactos', llamadas: 'hacer llamadas', calendario: 'el calendario' };
+  const PERMISOS = { contactos: 'los contactos', llamadas: 'hacer llamadas', calendario: 'el calendario', 'ubicación': 'la ubicación (Android la pide para ver las redes WiFi; también tiene que estar prendida)' };
   const faltaPermiso = r => r && r.error === 'permiso' ? { error: `Te pedí permiso para ${PERMISOS[r.que] || 'eso'}: aceptalo en la pantalla y pedímelo de nuevo.` } : null;
   const numeroParaDecir = n => String(n || '').replace(/^\+?54\s?9?\s?/, '').replace(/[^\d]/g, '').replace(/(\d)(?=(\d{4})+$)/g, '$1 ');
   function crearHerramientasCelular(celular, ahora) {
@@ -947,6 +968,11 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
       [/^(subi|subile|subir|mas) (el |al )?volumen|^mas fuerte$/, 'subir'], [/^(baja|bajale|bajar|menos) (el |al )?volumen|^mas bajo$/, 'bajar']];
     for (const [re, accion] of control) if (re.test(t)) return { media: accion };
     if (/^(apaga(r)?|para(r)?|corta(r)?|saca(r)?|cerra(r)?) (la )?radio$/.test(t)) return { radio: '' };
+    // WiFi libre: "buscá wifi libre", "hay algún wifi gratis", "necesito internet gratis"… / "abrí el wifi", "conectame al wifi"
+    const WIFI = '(?:wifi|wi fi|wi-fi|guaifai|red(?:es)? wifi)';
+    if (new RegExp('^(?:(?:abri|abrime|mostrame|conectame|conecta(?:r)?|pone|activa|prende)(?: a| al| el| la| un)?(?: la)? ' + WIFI + '(?: libre| gratis| abierto)?)$').test(t)) return { abrirWifi: true };
+    if (new RegExp('\\b' + WIFI + '\\b').test(t) && /\b(busca(me|r)?|hay|encontra(me|r)?|alguna?|algun|libres?|gratis|abiert[oa]s?|cerca|disponibles?)\b/.test(t)
+      || /\binternet (gratis|libre)\b/.test(t)) return { wifi: true };
     // "poné", "poner", "pon", "ponme", "poneme", "sintonizá", "escuchar"… + (la) radio X  ·  o  "poné X fm/am"
     const PONER = '(?:pone(?:r|me)?|pon(?:me)?|sintoniza(?:r)?|quiero escuchar|escuchar|pasa(?:r)?|abri(?:r)?|prende(?:r)?)';
     const radio = (t.match(new RegExp('^' + PONER + ' (?:la |una )?radio (.{2,60})$')) || t.match(new RegExp('^' + PONER + ' (.{2,40} (?:fm|am))$')) || t.match(/^radio (.{2,40})$/) || [])[1];
