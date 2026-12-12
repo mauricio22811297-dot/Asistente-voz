@@ -111,7 +111,7 @@ class ServicioPalabra : Service(), RecognitionListener {
     }
 
     /** Cambió la palabra o la sensibilidad: se rearma el reconocedor con la gramática nueva. */
-    fun recargarPalabra() { main.post { palabra = Palabra.leer(this); recargarMuestras(); detenerEscucha(); aplicar() } }
+    fun recargarPalabra() { main.post { palabra = Palabra.leer(this); synchronized(lockVerifica) { try { recVerifica?.close() } catch (_: Exception) { }; recVerifica = null }; recargarMuestras(); detenerEscucha(); aplicar() } }
 
     fun cuantasMuestras() = muestras.size
 
@@ -254,25 +254,38 @@ class ServicioPalabra : Service(), RecognitionListener {
         if (tono < 0.25) { oido("🔇 no es voz (tono " + Math.round(tono * 100) + "%)", false); return }
         // Segunda opinión: el reconocedor de palabras escucha el mismo pedazo y tiene que entender algo parecido a
         // «Morsis». Una charla se parece en el sonido, pero se transcribe como otras palabras ("y entonces le dije").
-        if (!dijoLaPalabra(audio)) return
+        // Muy parecida a TODAS tus grabaciones (las charlas del diagnóstico nunca pasaron de ~160 %): no hace falta.
+        val clarisima = pct(mejor) >= 200 && pct(segunda) >= 180
+        if (!clarisima && !dijoLaPalabra(audio)) return
         if (esElDueno(limpio)) main.post { despertar() }
     }
 
     private val lockVerifica = Any()
     private var recVerifica: Recognizer? = null
 
-    /** true si Vosk entiende la palabra (o sus parecidas) en el pedazo; si el modelo todavía no está, no se frena. */
+    /**
+     * true si Vosk entiende la palabra (o sus parecidas) en el pedazo; si el modelo todavía no está, no se frena.
+     * Escucha con una lista corta (la palabra, sus parecidas y "[unk]" para todo lo demás): con el diccionario
+     * completo, un «Morsis» suelto muchas veces salía vacío («entendí nada») y no despertaba.
+     */
     private fun dijoLaPalabra(audio: ShortArray): Boolean = synchronized(lockVerifica) {
         val m = modelo ?: return true
         try {
-            val r = recVerifica ?: Recognizer(m, VozPropia.TASA.toFloat()).also { recVerifica = it }
+            val r = recVerifica ?: run {
+                val voc = vocabulario()
+                val lista = palabra.parecidasParaVerificar().filter { voc == null || voc.contains(it) }
+                (if (lista.isNotEmpty()) Recognizer(m, VozPropia.TASA.toFloat(), JSONArray(lista + "[unk]").toString())
+                 else Recognizer(m, VozPropia.TASA.toFloat())).also { recVerifica = it }
+            }
             try { r.reset() } catch (_: Exception) { }
-            // Con un poco de silencio al final, para que cierre la frase.
-            val conCola = audio.copyOf(audio.size + VozPropia.TASA / 4)
-            r.acceptWaveForm(conCola, conCola.size)
-            val t = texto(r.finalResult, "text").trim()
+            // Con un poco de silencio antes y después, para que tome la palabra entera y cierre la frase.
+            val pausa = VozPropia.TASA / 5
+            val conBordes = ShortArray(audio.size + pausa * 2)
+            System.arraycopy(audio, 0, conBordes, pausa, audio.size)
+            r.acceptWaveForm(conBordes, conBordes.size)
+            val t = texto(r.finalResult, "text").replace("[unk]", "").trim()
             if (t.isNotEmpty() && palabra.detecta(t)) { oido("✅ entendí «$t»", false); true }
-            else { oido("🔇 no dijo «" + palabraVisible() + "» (entendí «" + t.ifEmpty { "nada" } + "»)", false); false }
+            else { oido("🔇 no dijo «" + palabraVisible() + "» (entendí «" + t.ifEmpty { "otra cosa" } + "»)", false); false }
         } catch (_: Exception) { true }
     }
 

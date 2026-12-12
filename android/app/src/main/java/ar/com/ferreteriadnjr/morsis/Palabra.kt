@@ -33,6 +33,14 @@ class Palabra(val palabra: String, private val aprendidas: List<String>, val sen
         return frases.any { n.contains(" " + normal(it) + " ") }
     }
 
+    /** Palabras para el control de "¿dijo la palabra?": la elegida y, para «Morsis», cómo la suele entender Vosk. */
+    fun parecidasParaVerificar(): List<String> {
+        val clave = normal(palabra).replace(" ", "")
+        if (clave.isEmpty()) return emptyList()
+        val extra = if (clave == "morsis") ALIAS + listOf("morse", "morsa", "mor") else emptyList()
+        return (listOf(normal(palabra)) + aprendidas.filter { it.isNotBlank() } + extra).distinct()
+    }
+
     fun detecta(texto: String): Boolean {
         val clave = normal(palabra).replace(" ", "")
         if (clave.isEmpty()) return false
@@ -42,7 +50,7 @@ class Palabra(val palabra: String, private val aprendidas: List<String>, val sen
         val tolerancia = if (clave.length >= 6) 2 else 1
         val alias = if (clave == "morsis") ALIAS else emptyList()
         fun parecida(w: String): Boolean = w.length >= 3 && (w == clave || alias.contains(w)
-            || (clave == "morsis" && w.length >= 4 && (w.startsWith("mor") || w.startsWith("mois")))
+            || (clave == "morsis" && w.length >= 3 && (w.startsWith("mor") || w.startsWith("mois")))
             || (w[0] == clave[0] && distancia(w, clave) <= tolerancia))
         for (i in palabras.indices) {
             if (parecida(palabras[i])) return true

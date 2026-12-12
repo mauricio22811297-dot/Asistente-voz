@@ -37,7 +37,7 @@ object VozDueno {
     fun umbral(v: List<DoubleArray>, sensibilidad: String): Double {
         if (v.size < 2) return 0.0
         val propias = v.indices.map { i -> coseno(v[i], promedio(v.filterIndexed { j, _ -> j != i })) }
-        val margen = when (sensibilidad) { "alta" -> 0.15; "baja" -> 0.05; else -> 0.10 }
+        val margen = when (sensibilidad) { "alta" -> 0.25; "baja" -> 0.15; else -> 0.20 }   // más tolerante desde 1.37: ahora también se exige entender la palabra
         return max(0.2, propias.minOrNull()!! - margen)
     }
 
