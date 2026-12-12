@@ -541,7 +541,7 @@
 Tu respuesta se LEE EN VOZ ALTA: frases cortas y naturales, sin listas con guiones, sin markdown, sin emojis ni símbolos raros.
 Para cuentas y medidas usá "calcular" (nunca calcules de memoria); para descuentos y cuotas, "precio_final"; para recordatorios a una hora, "poner_recordatorio"; para feriados, "feriados".
 Para la hora, el clima, temporizadores y listas usá siempre las herramientas; nunca inventes un dato del clima ni de las listas.
-Para el tránsito usá "transito" (cómo está una autopista) o "tiempo_de_viaje" (cuánto tardo a un lugar); para el dólar, "dolar"; para noticias, fútbol, paros y cosas de hoy, "buscar_en_internet". Nunca mandes a mirar el mapa para eso. Si falta la clave de TomTom, decilo.
+Para el tránsito usá "transito" (cómo está una autopista) o "tiempo_de_viaje" (cuánto tardo a un lugar); para el dólar, "dolar"; para noticias, fútbol, paros y cosas de hoy, "buscar_en_internet". Cualquier dato del mundo que pueda haber cambiado (economía, política, deportes, personas, precios fuera del local) lo chequeás con "buscar_en_internet" antes de contestar: nunca lo digas de memoria. Nunca mandes a mirar el mapa para eso. Si falta la clave de TomTom, decilo.
 En el celular podés poner música ("poner_musica"), radios en vivo ("poner_radio"), manejarla ("controlar_musica"), llamar ("llamar"), preparar WhatsApp ("mandar_whatsapp") y ver o anotar en el calendario ("ver_calendario", "agendar"). Para llamar o mandar WhatsApp, decí la pregunta de confirmación que devuelve la herramienta, tal cual. Para WhatsApp: con "contestale a Juan que…" usá leer_whatsapp y después responder_whatsapp, escribiendo el mensaje como lo escribiría el dueño (primera persona, su estilo), salvo que él dicte el texto exacto: ahí va tal cual (también si es «soy la asistente de IA de Mauricio»); decí la pregunta de confirmación tal cual. NUNCA digas que pusiste música o una radio, que llamaste o que anotaste algo si no usaste la herramienta y te devolvió ok.
 Contá el tránsito en 1 o 2 frases: qué pasa, dónde (entre qué puntos) y cuánta demora; si no hay incidentes, decí que está normal.
 Además podés contestar preguntas generales cortas (cuentas, conversiones, traducciones, datos, recetas, chistes, cuentos breves).
@@ -1089,7 +1089,8 @@ Si es sobre tránsito, decí si hay cortes, accidentes, obras o demoras AHORA y 
       const r = await fetchFn(url() + '/api/morsis/buscar', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + codigo() }, body: JSON.stringify({ consulta }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { const e = new Error(j.error || 'No pude buscar en internet ahora.'); e.paraDecir = true; throw e; }
-      const fuentes = (j.resultados || []).map((x, i) => `[${i + 1}] ${x.titulo}: ${x.contenido}`).join('\n');
+      const sitio = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return ''; } };
+      const fuentes = (j.resultados || []).map((x, i) => `[${i + 1}] (${sitio(x.url) || 'sitio desconocido'}) ${x.titulo}: ${x.contenido}`).join('\n');
       if (!fuentes && !j.respuesta) return 'No encontré nada sobre eso en internet.';
       const hoy = new Intl.DateTimeFormat('es-AR', { timeZone: ZONA, dateStyle: 'full', timeStyle: 'short' }).format(ahora());
       try {
@@ -1097,7 +1098,7 @@ Si es sobre tránsito, decí si hay cortes, accidentes, obras o demoras AHORA y 
           contents: [{ role: 'user', parts: [{ text: `Ahora es ${hoy} en Argentina. Pregunta: «${consulta}».
 Resultados de una búsqueda en internet:
 ${j.respuesta ? 'Resumen: ' + j.respuesta + '\n' : ''}${fuentes}
-Contestá la pregunta SOLO con lo que dicen estos resultados, en 2 o 3 frases cortas, en castellano rioplatense, para leer en voz alta (sin listas, sin links, sin markdown). Si los resultados no responden la pregunta o son viejos, decilo. No inventes datos.` }] }],
+Contestá la pregunta SOLO con lo que dicen estos resultados, en 2 o 3 frases cortas, en castellano rioplatense, para leer en voz alta (sin listas, sin links, sin markdown). Empezá diciendo de dónde sale, corto y con el nombre del medio (ej: "Según Infobae, …"); si el dato es de otro día, decí de cuándo. Si es algo en vivo (un partido), aclará que puede haber cambiado. Si los resultados no responden la pregunta o son viejos, decilo ("no encontré nada de hoy sobre eso"). No inventes datos.` }] }],
           generationConfig: { temperature: 0.2, maxOutputTokens: 300 }
         } });
         const partes = (((g.candidates || [])[0] || {}).content || {}).parts || [];
@@ -1109,6 +1110,19 @@ Contestá la pregunta SOLO con lo que dicen estos resultados, en 2 o 3 frases co
   }
   // Preguntas que dependen de lo que pasa hoy y no tienen herramienta propia (el tránsito y el dólar sí tienen)
   const ES_DE_AHORA = /\b(noticias?|partes? de pique|paro de|paro general|huelga|quien gano|como salio|como salieron|resultado del partido|a que hora juega|cuando juega|contra quien juega|parte de pesca|partes de pesca|busca(?:me)? en (?:internet|google)|googlea)\b/;
+  // Desde v68 la regla es al revés: cualquier pregunta sobre el mundo (actualidad, economía, política, deportes,
+  // personas, precios afuera) se chequea en internet antes de contestar. De memoria quedan la charla, las cuentas
+  // y lo que tiene herramienta propia (local, dólar, clima, ríos, tránsito, feriados, pesca, celular).
+  const TEMA_DEL_MUNDO = /\b(economia|economica|inflacion|recesion|gobierno|presidente|presidenta|milei|ministr[oa]s?|gabinete|congreso|diputados|senado(res)?|ley(es)?|decreto|elecciones?|encuestas?|politica|politicos?|kirchner|cristina|kicillof|macri|bullrich|caputo|intendente|gobernador|partidos?|river|boca|racing|independiente|san lorenzo|huracan|velez|estudiantes|newells|central|talleres|belgrano|seleccion|mundial|campeonato|torneo|final|copa|libertadores|sudamericana|champions|messi|scaloni|formula 1|colapinto|tenis|goles?|nafta|combustible|gasoil|tarifas?|aumentos?|jubilacion|jubilados|salario minimo|paritarias?|aguinaldo|colectivos?|trenes?|subte|corte de luz|cortes de luz|noticias?|murio|fallecio|accidente|incendio|temblor|terremoto|pelicula|estreno|bitcoin|riesgo pais|merval|acciones de|guerra|trump|papa francisco|papa leon)\b/;
+  const MOMENTO = /\b(hoy|ahora|ayer|anoche|esta semana|este mes|este ano|ultim[oa]s?|actual(es|mente)?|recien|en vivo|como va|como viene|como vienen|como esta|como estan|que paso|que hay de nuevo|novedades|agenda|ultimo momento)\b/;
+  const ES_PREGUNTA = /^(que|como|cual|cuales|quien|quienes|cuando|donde|cuanto|cuanta|cuantos|cuantas|hay|hubo|sabes|decime|contame|dame|averigua|fijate|me decis|me contas)\b|\?\s*$/;
+  const TIENE_LO_SUYO = /\b(clima|lluev\w*|lluvia|temperatura|pronostico|alertas?|tormentas?|granizo|rios?|arroyos?|crecidas?|sudestada|transito|autopista|tardo|dolar\w*|feriados?|pesca|pique|recorda\w*|temporizador|alarma|lista|musica|radio|llama\w*|whatsapp|mensajes?|calendario|turno|agenda(me|r|lo|la))\b/;
+  const CHARLA = /\b(como estas|como andas|como te va|como te llamas|quien sos|que sos|que hora es|que dia es|chiste|gracias|hola|buen dia|buenas)\b/;
+  function esDelMundo(texto) {
+    const t = sinTildes(String(texto || '')).trim();
+    if (!t || CHARLA.test(t) || TIENE_LO_SUYO.test(t)) return false;
+    return TEMA_DEL_MUNDO.test(t) || (MOMENTO.test(t) && ES_PREGUNTA.test(t));
+  }
 
   // ---------------------------------------------------------------- cerebro
   function crearCerebro({ fetchFn, getClave, getNombre, herramientas, ahora = () => new Date(), alAvisar = () => {} }) {
@@ -1136,10 +1150,13 @@ Contestá la pregunta SOLO con lo que dicen estos resultados, en 2 o 3 frases co
           return { texto: r.error || r.respuesta || MENSAJES.vacio, error: r.error ? 'sistema' : undefined };
         }
         const web = herramientas.find(h => h.nombre === 'buscar_en_internet');
-        if (web && ES_DE_AHORA.test(sinTildes(texto))) {
+        let sinChequear = '';
+        if (web && (ES_DE_AHORA.test(sinTildes(texto)) || esDelMundo(texto))) {
           alAvisar('herramienta:buscar_en_internet');
           const r = await web.ejecutar({ consulta: texto });
-          return { texto: r.resultado || r.error, error: r.error ? 'busqueda' : undefined };
+          if (r.resultado) return { texto: r.resultado };
+          // No se pudo buscar (cupo del mes, sin internet…): contesta la IA, pero avisando que no está chequeado.
+          sinChequear = 'No pude chequearlo en internet' + (r.error ? ' (' + String(r.error).replace(/[.\s]+$/, '') + ')' : '') + ', así que te digo lo que sé y puede estar desactualizado. ';
         }
         const turnos = memoria.hasta > Date.now() ? memoria.turnos.slice() : [];
         const contents = turnos.map(t => ({ role: t.rol, parts: [{ text: t.texto }] }));
@@ -1173,6 +1190,7 @@ Contestá la pregunta SOLO con lo que dicen estos resultados, en 2 o 3 frases co
           contents.push({ role: 'user', parts: resultados });
         }
         respuesta = respuesta || MENSAJES.vacio;
+        if (sinChequear) respuesta = sinChequear + respuesta;
         turnos.push({ rol: 'user', texto: pedido }, { rol: 'model', texto: respuesta.slice(0, 1500) });
         memoria = { turnos: turnos.slice(-MEMORIA_TURNOS), hasta: Date.now() + MEMORIA_MS };
         return { texto: respuesta };
@@ -1219,5 +1237,5 @@ Si no se ve un producto o no estás seguro, poné seguro: false y en que_es dec�
     return { responder, responderFoto, olvidar: () => { memoria = { turnos: [], hasta: 0 }; } };
   }
 
-  return { crearBuscadorSistema, textoAlerta, textoRio, edadLuna, faseLuna, horariosSolunares, respuestaRios, crearHerramientasTransito, crearBuscadorWeb, normalizarCodigos, crearAvisos, quedaIncompleta, crearListas, crearHerramientas, crearCerebro, crearConectorFerreteria, esDelNegocio, detectarActivacion, respuestaRapida, duracionEnSegundos, llamarGemini, instrucciones, MENSAJES, ZONA, MODELOS };
+  return { esDelMundo, crearBuscadorSistema, textoAlerta, textoRio, edadLuna, faseLuna, horariosSolunares, respuestaRios, crearHerramientasTransito, crearBuscadorWeb, normalizarCodigos, crearAvisos, quedaIncompleta, crearListas, crearHerramientas, crearCerebro, crearConectorFerreteria, esDelNegocio, detectarActivacion, respuestaRapida, duracionEnSegundos, llamarGemini, instrucciones, MENSAJES, ZONA, MODELOS };
 });

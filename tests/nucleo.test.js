@@ -540,3 +540,26 @@ test('wifi libre: busca, nombra las abiertas y con "sí" abre el panel', async (
   respuesta = { wifi: true, libres: [], conectado: 'Casa' };
   assert.match(await r('hay wifi libre'), /No encontré WiFi libre cerca; seguís conectado a Casa/);
 });
+
+test('preguntas del mundo se chequean en internet; la charla y lo que tiene herramienta propia, no', () => {
+  const N = require('../nucleo.js');
+  for (const q of ['¿cómo va el partido de River con Central?', '¿cómo está la economía argentina?', '¿cuál es la agenda de Milei hoy?',
+    '¿cuánto está la nafta?', '¿qué pasó hoy en el congreso?', '¿quién ganó la final?', '¿hay paro de colectivos mañana?', '¿qué hay de nuevo hoy?'])
+    assert.equal(N.esDelMundo(q), true, q);
+  for (const q of ['¿cómo estás?', '¿qué hora es?', 'contame un chiste', '¿cómo está el clima hoy?', '¿cómo está el dólar?',
+    '¿cómo está el tránsito en la General Paz?', 'cuánto es 15 por 3', '¿cómo están los ríos?', 'poné radio Mitre', 'qué es un niple'])
+    assert.equal(N.esDelMundo(q), false, q);
+});
+
+test('si no puede buscar, contesta la IA avisando que no está chequeado', async () => {
+  const N = require('../nucleo.js');
+  const herramientas = [{ nombre: 'buscar_en_internet', declaracion: { name: 'buscar_en_internet' }, ejecutar: async () => ({ error: 'Ya se usaron las 900 búsquedas del mes.' }) }];
+  const fetchFn = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'La inflación venía bajando.' }] } }] }) });
+  const c = N.crearCerebro({ fetchFn, getClave: () => 'k', herramientas });
+  const r = await c.responder('¿cómo está la inflación?');
+  assert.match(r.texto, /^No pude chequearlo en internet \(Ya se usaron las 900 búsquedas del mes\), así que te digo lo que sé y puede estar desactualizado\. La inflación venía bajando\.$/);
+  let buscado = '';
+  const ok = N.crearCerebro({ fetchFn, getClave: () => 'k', herramientas: [{ nombre: 'buscar_en_internet', declaracion: {}, ejecutar: async a => { buscado = a.consulta; return { resultado: 'Según Infobae, 0 a 0.' }; } }] });
+  assert.equal((await ok.responder('¿cómo va River?')).texto, 'Según Infobae, 0 a 0.');
+  assert.equal(buscado, '¿cómo va River?');
+});
