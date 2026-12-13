@@ -563,3 +563,10 @@ test('si no puede buscar, contesta la IA avisando que no está chequeado', async
   assert.equal((await ok.responder('¿cómo va River?')).texto, 'Según Infobae, 0 a 0.');
   assert.equal(buscado, '¿cómo va River?');
 });
+
+test('lugares del local van al sistema', () => {
+  const N = require('../nucleo.js');
+  for (const q of ['los codos de fusión están en 1-A2', 'las cuplas van en uno A dos', '¿qué hay en el 1-A2?', '¿qué hay en el pasillo 3?', '¿dónde está el codo de 3/4?'])
+    assert.equal(N.esDelNegocio(q), true, q);
+  assert.equal(N.esDelNegocio('¿cómo va el partido?'), false);
+});
