@@ -255,7 +255,8 @@ class ServicioPalabra : Service(), RecognitionListener {
         // Segunda opinión: el reconocedor de palabras escucha el mismo pedazo y tiene que entender algo parecido a
         // «Morsis». Una charla se parece en el sonido, pero se transcribe como otras palabras ("y entonces le dije").
         // Muy parecida a TODAS tus grabaciones (las charlas del diagnóstico nunca pasaron de ~160 %): no hace falta.
-        val clarisima = pct(mejor) >= 200 && pct(segunda) >= 180
+        // Con la radio sonando no hay atajo: el locutor puede sonar parecido, así que siempre se exige entender la palabra.
+        val clarisima = !Radio.sonando && pct(mejor) >= 200 && pct(segunda) >= 180
         if (!clarisima && !dijoLaPalabra(audio)) return
         if (esElDueno(limpio)) main.post { despertar() }
     }

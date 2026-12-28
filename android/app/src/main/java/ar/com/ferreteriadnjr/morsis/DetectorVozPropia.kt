@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -27,6 +29,10 @@ class DetectorVozPropia(private val alPedazo: (ShortArray) -> Unit, private val 
                     AudioFormat.ENCODING_PCM_16BIT, max(min, VozPropia.TASA))
             } catch (e: Exception) { alError("no pude abrir el micrófono"); corriendo = false; return@thread }
             if (rec.state != AudioRecord.STATE_INITIALIZED) { alError("el micrófono está ocupado"); rec.release(); corriendo = false; return@thread }
+            // Cancelador de eco: resta del micrófono lo que suena por el parlante del mismo celu (la radio, la voz de
+            // Morsis), así no se confunde con alguien hablando. Si el celu no lo trae, sigue igual.
+            val eco = try { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true } else null } catch (_: Exception) { null }
+            val ruido = try { if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(rec.audioSessionId)?.also { it.enabled = true } else null } catch (_: Exception) { null }
             rec.startRecording()
             val paso = ShortArray(160)                 // 10 ms
             val previo = ArrayDeque<ShortArray>()      // 300 ms antes de que empiece la voz
@@ -72,6 +78,8 @@ class DetectorVozPropia(private val alPedazo: (ShortArray) -> Unit, private val 
             } catch (_: Exception) {
             } finally {
                 try { rec.stop() } catch (_: Exception) { }
+                try { eco?.release() } catch (_: Exception) { }
+                try { ruido?.release() } catch (_: Exception) { }
                 rec.release()
             }
         }

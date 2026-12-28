@@ -7,7 +7,8 @@ import android.os.Looper
 
 /**
  * Radios por internet. Suena desde la app (no desde la página), así sigue con la pantalla apagada.
- * Mientras Morsis escucha o habla, la radio baja el volumen ("bajar") y después vuelve.
+ * Mientras Morsis escucha o habla, la radio se silencia ("bajar") y después vuelve: si quedaba bajita, el dictado
+ * la oía y Morsis contestaba lo que decía el locutor.
  */
 object Radio {
     private val main = Handler(Looper.getMainLooper())
@@ -50,7 +51,7 @@ object Radio {
     fun bajar(si: Boolean) {
         main.post {
             main.removeCallbacks(volver)
-            if (si) { if (jugador != null) { bajada = true; jugador?.setVolume(0.15f, 0.15f) } }
+            if (si) { if (jugador != null) { bajada = true; jugador?.setVolume(0f, 0f) } }
             else main.postDelayed(volver, 2000)
         }
     }
