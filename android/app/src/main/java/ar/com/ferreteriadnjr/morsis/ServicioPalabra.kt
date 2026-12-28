@@ -188,11 +188,14 @@ class ServicioPalabra : Service(), RecognitionListener {
     }
 
     /** true = puede despertar (es el dueño, o «Solo mi voz» está apagado o todavía no está listo). */
-    private fun esElDueno(audio: ShortArray): Boolean {
+    private fun esElDueno(audio: ShortArray, estricto: Boolean = false): Boolean {
         if (!palabra.soloMiVoz) return true
         val propias = huellasDueno
         if (propias.size < 3) { oido("👤 «Solo mi voz» todavía no está listo: despierto igual", false); return true }
-        val h = huellaPersona(audio) ?: run { oido("👤 no pude sacar la huella de la voz: despierto igual", false); return true }
+        val h = huellaPersona(audio) ?: run {
+            if (estricto) { oido("👤 no pude sacar la huella de la voz y no entendí «" + palabraVisible() + "»: no despierto", false); return false }
+            oido("👤 no pude sacar la huella de la voz: despierto igual", false); return true
+        }
         val p = VozDueno.parecido(h, propias)
         val ok = p >= umbralDueno
         oido((if (ok) "👤 tu voz " else "🚫 no es tu voz ") + Math.round(p * 100) + "% (mínimo " + Math.round(umbralDueno * 100) + "%)", false)
@@ -258,7 +261,9 @@ class ServicioPalabra : Service(), RecognitionListener {
         // Con la radio sonando no hay atajo: el locutor puede sonar parecido, así que siempre se exige entender la palabra.
         val clarisima = !Radio.sonando && pct(mejor) >= 200 && pct(segunda) >= 180
         if (!clarisima && !dijoLaPalabra(audio)) return
-        if (esElDueno(limpio)) main.post { despertar() }
+        // Por el atajo (sin entender la palabra) solo se despierta si de verdad se pudo confirmar que es tu voz: si no
+        // salía la huella, antes despertaba igual y una radio o una charla fuerte lo prendía cada rato.
+        if (esElDueno(limpio, estricto = clarisima)) main.post { despertar() }
     }
 
     private val lockVerifica = Any()
