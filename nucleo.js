@@ -455,6 +455,8 @@
       let j = {};
       try { j = await r.json(); } catch (_) {}
       if (!r.ok) return { error: j.error || ('El sistema respondió con error ' + r.status + '.') };
+      // Tarjetas para la pantalla (producto con foto, precio, stock y lugar): no van a la IA, solo se muestran.
+      if (Array.isArray(j.tarjetas) && j.tarjetas.length && sistema.alTarjetas) { try { sistema.alTarjetas(j.tarjetas, url); } catch (_) { } }
       return { respuesta: String(j.texto || '') };
     }
     return {

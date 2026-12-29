@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v70</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v71</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -158,9 +158,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=70"></script>
-<script src="nucleo.js?v=70"></script>
-<script src="detector.js?v=70"></script>
+<script src="nativo.js?v=71"></script>
+<script src="nucleo.js?v=71"></script>
+<script src="detector.js?v=71"></script>
 <script>
 (function(){
   'use strict';
@@ -405,8 +405,11 @@
       a.className = 'msg ia'; a.style.fontWeight = '700'; a.textContent = '🗺️ ' + texto;
       $('conversacion').appendChild(a); a.scrollIntoView({ block: 'nearest' });
     },
-    conectores: [N.crearConectorFerreteria({ url: () => config.sistema, codigo: () => config.codigo, compu: () => config.compu, fetchFn: (u, o) => fetch(u, Object.assign({}, o, { signal: AbortSignal.timeout(40000) })) }).herramienta].concat(window.CONECTORES || [])   // acá se enchufa más adelante el sistema de la ferretería (ver nucleo.js)
+    conectores: [N.crearConectorFerreteria({ url: () => config.sistema, codigo: () => config.codigo, compu: () => config.compu, alTarjetas: (t, url) => window.dispatchEvent(new CustomEvent('morsis-tarjetas', { detail: { tarjetas: t, url } })), fetchFn: (u, o) => fetch(u, Object.assign({}, o, { signal: AbortSignal.timeout(40000) })) }).herramienta].concat(window.CONECTORES || [])   // acá se enchufa más adelante el sistema de la ferretería (ver nucleo.js)
   });
+  // La cara de Morsis muestra una tarjeta con el clima cuando se consulta
+  herramientas.forEach(h => { if (h.nombre !== 'clima') return; const e = h.ejecutar;
+    h.ejecutar = async a => { const r = await e(a); try{ if (r && !r.error && r.ahora) window.dispatchEvent(new CustomEvent('morsis-tarjetas', { detail: { tarjetas: [Object.assign({ tipo: 'clima' }, r)] } })); }catch(_){ } return r; }; });
   const mic = $('mic'), estado = $('estado');
   const cerebro = N.crearCerebro({ fetchFn: (u, o) => fetch(u, Object.assign({}, o, { signal: AbortSignal.timeout(25000) })), getClave: () => config.clave, getNombre: () => config.nombre, herramientas,
     alAvisar: paso => {
@@ -1018,15 +1021,50 @@
   #cara .bc.apagado span{ background:#e5484d33; border-color:#e5484d88; }
   #cara .esquina{ position:absolute; top:calc(10px + env(safe-area-inset-top)); right:14px; background:#ffffff14; border:1px solid #ffffff26; color:#eef4fb; border-radius:999px; padding:6px 12px; font-size:13px; }
   #cara .hora{ position:absolute; top:calc(12px + env(safe-area-inset-top)); left:18px; font-size:13px; color:#a9b8c8; background:#ffffff10; border:1px solid #ffffff1f; border-radius:999px; padding:5px 12px; }
+  #cara-tarjetas{ position:absolute; left:0; top:0; bottom:0; width:58%; display:flex; align-items:center; justify-content:center; gap:14px; padding:56px 18px 18px; flex-wrap:wrap; align-content:center; transition:opacity .35s; }
+  #cara-tarjetas[hidden]{ display:none; }
+  #cara.con-tarjetas canvas{ opacity:.22; transition:opacity .35s; }
+  #cara canvas{ transition:opacity .35s; }
+  .tj{ background:#0f2238e6; border:1px solid #ffffff2b; border-radius:18px; padding:14px; color:#eef4fb; box-shadow:0 10px 40px #0008; backdrop-filter:blur(8px); animation:tjEntra .35s ease-out; }
+  @keyframes tjEntra{ from{ transform:translateY(14px) scale(.97); opacity:0; } to{ transform:none; opacity:1; } }
+  .tj-prod{ width:min(100%, 230px); display:flex; flex-direction:column; gap:6px; }
+  .tj-prod.uno{ width:min(100%, 340px); }
+  .tj-foto{ height:120px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:44px; }
+  .tj-prod.uno .tj-foto{ height:170px; }
+  .tj-info{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+  #cara-tarjetas.tj-varios{ flex-direction:column; flex-wrap:nowrap; gap:8px; }
+  .tj-varios .tj-prod{ flex-direction:row; align-items:center; gap:12px; width:min(100%, 380px); padding:9px 12px; }
+  .tj-varios .tj-foto{ width:62px; height:62px; flex:none; font-size:26px; }
+  .tj-varios .tj-desc{ font-size:13.5px; white-space:nowrap; text-overflow:ellipsis; }
+  .tj-foto img{ max-width:100%; max-height:100%; object-fit:contain; }
+  .tj-desc{ font-weight:700; font-size:15px; line-height:1.25; max-height:2.6em; overflow:hidden; }
+  .tj-precio{ font-size:30px; font-weight:800; color:#fff; line-height:1.05; }
+  .tj-varios .tj-precio{ font-size:20px; }
+  .tj-sub{ font-size:12.5px; color:#a9b8c8; }
+  .tj-chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .tj-chip{ font-size:12.5px; padding:3px 9px; border-radius:999px; background:#ffffff14; border:1px solid #ffffff26; }
+  .tj-chip.ok{ background:#2fb36a2e; border-color:#2fb36a88; }
+  .tj-chip.no{ background:#e5484d33; border-color:#e5484d88; }
+  .tj-chip.lugar{ background:#3fa7ff26; border-color:#3fa7ff88; font-weight:700; }
+  .tj-clima{ width:min(100%, 330px); text-align:center; }
+  .tj-clima .ic{ font-size:64px; line-height:1; }
+  .tj-clima .tmp{ font-size:64px; font-weight:800; line-height:1; margin-top:4px; }
+  .tj-clima .est{ font-size:17px; color:#cfe6ff; margin-top:4px; text-transform:capitalize; }
+  .tj-clima .dias{ display:flex; justify-content:center; gap:10px; margin-top:12px; }
+  .tj-clima .dia{ background:#ffffff10; border-radius:12px; padding:8px 12px; font-size:13px; }
+  .tj-clima .alerta{ margin-top:10px; font-size:13px; background:#e5484d33; border:1px solid #e5484d88; border-radius:10px; padding:6px 8px; }
   #volver-cara{ position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:40; background:#12345a; color:#eef4fb; border:1px solid #3fa7ff88; border-radius:999px; padding:10px 16px; font-weight:700; }
   @media (orientation: portrait){
     #cara{ flex-direction:column; }
     #cara .lado{ margin:auto 0 0 0; width:100%; padding:20px 22px calc(28px + env(safe-area-inset-bottom)); align-items:center; text-align:center; }
     #cara .botones-cara{ justify-content:center; }
+    #cara-tarjetas{ width:100%; bottom:auto; height:52%; padding:54px 14px 6px; }
+    #cara.con-tarjetas .respuesta{ max-height:16vh; }
   }
 </style>
 <div id="cara" hidden>
   <canvas id="cara-onda"></canvas>
+  <div id="cara-tarjetas" hidden></div>
   <div class="hora" id="cara-hora"></div>
   <button type="button" class="esquina" id="cara-ajustes" aria-label="Ajustes">⚙️</button>
   <div class="lado">
@@ -1092,6 +1130,56 @@
     if (ultIa) $('cara-respuesta').textContent = ultIa.textContent.slice(0, 400);
     if (ultYo) $('cara-dicho').textContent = '«' + ultYo.textContent.slice(0, 120) + '»';
   }).observe(conv, { childList: true, subtree: true });
+
+  // ---------- tarjetas: producto (foto, precio, stock, lugar) y clima. Se van al hacer otra pregunta o al minuto y medio.
+  const zonaT = $('cara-tarjetas'); let yoAlMostrar = 0, tapaT = 0;
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; };
+  const ICONOS = [[/torment|granizo/, '⛈️'], [/lluv|llovizna|chaparr/, '🌧️'], [/niev/, '❄️'], [/niebla|neblina/, '🌫️'], [/parcial|algo nublado|nubes y sol|intervalos/, '⛅'], [/nublado|cubierto/, '☁️'], [/despejado|soleado|sol/, '☀️']];
+  const icono = t => { t = String(t || '').toLowerCase(); for (const [re, i] of ICONOS) if (re.test(t)) return i; return '🌤️'; };
+  function tarjetaProducto(t, base, cuantos){
+    const c = el('div', 'tj tj-prod' + (cuantos === 1 ? ' uno' : ''));
+    const f = el('div', 'tj-foto', '🔩');
+    if (t.foto && base){ const im = new Image(); im.alt = ''; im.onload = () => { f.textContent = ''; f.appendChild(im); }; im.src = /^https?:/.test(t.foto) ? t.foto : base + t.foto; }
+    c.appendChild(f);
+    const info = el('div', 'tj-info'); c.appendChild(info);
+    info.appendChild(el('div', 'tj-desc', t.descripcion));
+    if (t.precio) info.appendChild(el('div', 'tj-precio', t.precio));
+    if (t.precio_paquete) info.appendChild(el('div', 'tj-sub', 'Paquete: ' + t.precio_paquete));
+    const ch = el('div', 'tj-chips');
+    ch.appendChild(el('span', 'tj-chip ' + (t.hay_stock ? 'ok' : 'no'), t.hay_stock ? 'Stock: ' + t.stock : 'Sin stock'));
+    if (t.ubicacion) ch.appendChild(el('span', 'tj-chip lugar', '📍 ' + t.ubicacion));
+    info.appendChild(ch);
+    return c;
+  }
+  function tarjetaClima(t){
+    const c = el('div', 'tj tj-clima'), a = t.ahora || {};
+    c.appendChild(el('div', 'ic', icono(a.estado)));
+    c.appendChild(el('div', 'tmp', (a.temperatura !== undefined ? a.temperatura : '–') + '°'));
+    c.appendChild(el('div', 'est', a.estado || ''));
+    c.appendChild(el('div', 'tj-sub', (t.lugar || '') + (typeof a.sensacion_termica === 'number' && Math.abs(a.sensacion_termica - a.temperatura) >= 3 ? ' · sensación ' + a.sensacion_termica + '°' : '') + (typeof a.humedad === 'number' ? ' · humedad ' + a.humedad + '%' : '')));
+    const dias = el('div', 'dias');
+    [['Hoy', t.hoy], ['Mañana', t.manana]].forEach(([n, d]) => { if (!d) return;
+      const x = el('div', 'dia'); x.appendChild(el('div', null, n + ' ' + icono(d.estado)));
+      x.appendChild(el('b', null, d.minima + '° / ' + d.maxima + '°'));
+      if (typeof d.probabilidad_de_lluvia_porcentaje === 'number') x.appendChild(el('div', 'tj-sub', '💧 ' + d.probabilidad_de_lluvia_porcentaje + '%'));
+      dias.appendChild(x); });
+    if (dias.childNodes.length) c.appendChild(dias);
+    if (t.alertas && t.alertas.length) c.appendChild(el('div', 'alerta', '⚠️ ' + t.alertas.slice(0, 2).join(' · ')));
+    return c;
+  }
+  function ocultarTarjetas(){ zonaT.hidden = true; zonaT.textContent = ''; cara.classList.remove('con-tarjetas'); clearTimeout(tapaT); }
+  window.addEventListener('morsis-tarjetas', e => {
+    const d = e.detail || {}, lista = (d.tarjetas || []).slice(0, 3); if (!lista.length) return;
+    const base = String(d.url || '').replace(/\/+$/, '');
+    zonaT.textContent = ''; zonaT.classList.toggle('tj-varios', lista.length > 1);
+    lista.forEach(t => { if (t.tipo === 'producto') zonaT.appendChild(tarjetaProducto(t, base, lista.length)); else if (t.tipo === 'clima') zonaT.appendChild(tarjetaClima(t)); });
+    if (!zonaT.childNodes.length) return;
+    zonaT.hidden = false; cara.classList.add('con-tarjetas');
+    yoAlMostrar = conv ? conv.querySelectorAll('.msg.yo').length : 0;
+    clearTimeout(tapaT); tapaT = setTimeout(ocultarTarjetas, 90000);
+  });
+  if (conv) new MutationObserver(() => { if (!zonaT.hidden && conv.querySelectorAll('.msg.yo').length > yoAlMostrar) ocultarTarjetas(); }).observe(conv, { childList: true });
+  zonaT.addEventListener('click', ocultarTarjetas);
 
   // ---------- botones
   $('cara-hablar').addEventListener('click', () => { const m = $('mic'); if (m && !m.disabled) m.click(); });
