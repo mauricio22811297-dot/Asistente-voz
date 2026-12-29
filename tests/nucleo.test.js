@@ -224,6 +224,7 @@ test('avisos de transferencias: la primera vez no lee lo viejo; después arma la
 test('lo de sumar al ticket va al sistema, con la compu elegida', async () => {
   assert.ok(N.esDelNegocio('sumá 3 codos de tres cuartos')); assert.ok(N.esDelNegocio('agregá un teflón al ticket'));
   assert.ok(N.esDelNegocio('mostrame en la compu los tarugos del 8')); assert.ok(N.esDelNegocio('poné en pantalla la caja')); assert.ok(N.esDelNegocio('buscá en la computadora al cliente Pérez'));
+  assert.ok(N.esDelNegocio('¿se cargó algo de Manzorro?')); assert.ok(N.esDelNegocio('se actualizó la lista de manzorro')); assert.ok(N.esDelNegocio('qué entró esta semana')); assert.ok(!N.esDelNegocio('contame un chiste'));
   const pedidos = [];
   const c = N.crearConectorFerreteria({ url: () => 'https://s', codigo: () => 'MRS-x', compu: () => 'Compu 1', fetchFn: async (u, o) => { pedidos.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ texto: 'Listo' }) }; } });
   await c.consultar('sumá un codo');
