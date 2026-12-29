@@ -481,6 +481,8 @@
       // Dónde se guarda cada cosa en el local (lo anota el sistema; ver ubicaciones.js del sistema)
       || /\b(donde (esta|estan|estaba|estaban|guardamos|guarde|guardaste|puse|pusimos|pusiste|van|va|deje|dejamos)|olvidate (de )?donde)\b/.test(t)
       || /\b(esta|estan|van|va|guardamos|guarde|deje|dejamos|puse|pusimos|guardalos|guardalas)\b.*\b(estante|estanteria|cajon|cajones|caja|deposito|gondola|pasillo|fondo|mostrador|repisa|vitrina|altillo|galpon|exhibidor|rack|placard|armario|banco|tablero|pared|panel)\b/.test(t)
+      // Manejar la pantalla del sistema en la compu del mostrador ("mostrame en la compu…", "abrí la caja en la compu", "poné en pantalla…")
+      || /\b(en|a) (la )?(compu|computadora|pc|pantalla)\b/.test(t)
       // Códigos de lugar pasillo-estantería-estante ("están en 1-A2", "uno A dos") y "¿qué hay en el 1-A2 / el pasillo 3?"
       || /\b(esta|estan|van|va|guardamos|guarde|deje|dejamos|puse|pusimos|ubica\w*)\b.*\b(\d{1,2}|uno|dos|tres|cuatro|cinco|seis)\s*-?\s*[a-z]\s*-?\s*(\d{1,2}|uno|dos|tres|cuatro|cinco|seis)\b/.test(t)
       || /\bque (hay|tenemos|guardamos) en (el |la )?(pasillo|estante|estanteria|\d)/.test(t);
