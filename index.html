@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v69</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v70</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -158,9 +158,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=69"></script>
-<script src="nucleo.js?v=69"></script>
-<script src="detector.js?v=69"></script>
+<script src="nativo.js?v=70"></script>
+<script src="nucleo.js?v=70"></script>
+<script src="detector.js?v=70"></script>
 <script>
 (function(){
   'use strict';
@@ -992,6 +992,165 @@
 
   // ------------------------------------------------ app instalable
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+<!-- ===================== CARA DE MORSIS (modo mostrador) =====================
+     Una capa encima de la pantalla de siempre: fondo oscuro DNJR, una onda de luz que reacciona a lo que hace
+     Morsis (esperando / escuchando / pensando / hablando), el estado en grande, la última respuesta y 3 botones.
+     No cambia nada de lo que hace Morsis: lee el estado y la conversación de la pantalla de abajo. -->
+<style>
+  #cara{ position:fixed; inset:0; z-index:50; display:flex; color:#eef4fb; overflow:hidden;
+    background: radial-gradient(120% 90% at 30% 45%, #12345a 0%, #0b1b2e 45%, #060d17 100%);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #cara[hidden]{ display:none; }
+  #cara canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  #cara .lado{ position:relative; margin-left:auto; width:min(42%, 420px); display:flex; flex-direction:column; justify-content:center; gap:14px; padding:24px 28px; }
+  #cara .marca{ font-size:13px; letter-spacing:.18em; color:#a9b8c8; text-transform:uppercase; }
+  #cara .nombre{ font-size:34px; font-weight:800; line-height:1; margin:0; }
+  #cara .estado{ font-size:18px; color:#9fd2ff; min-height:24px; font-weight:600; }
+  #cara .respuesta{ font-size:19px; line-height:1.35; min-height:52px; max-height:40vh; overflow:auto; color:#fff; text-shadow:0 1px 8px #0008; }
+  #cara .dicho{ font-size:14px; color:#a9b8c8; min-height:18px; }
+  #cara .botones-cara{ display:flex; gap:18px; margin-top:6px; }
+  #cara .bc{ display:flex; flex-direction:column; align-items:center; gap:6px; font-size:12.5px; color:#cfd9e4; background:none; border:0; }
+  #cara .bc span{ width:64px; height:64px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:26px;
+    background:#ffffff14; border:1px solid #ffffff26; backdrop-filter:blur(6px); }
+  #cara .bc.principal span{ background:#eef4fb; color:#0b1b2e; border-color:#eef4fb; }
+  #cara .bc.apagado span{ background:#e5484d33; border-color:#e5484d88; }
+  #cara .esquina{ position:absolute; top:calc(10px + env(safe-area-inset-top)); right:14px; background:#ffffff14; border:1px solid #ffffff26; color:#eef4fb; border-radius:999px; padding:6px 12px; font-size:13px; }
+  #cara .hora{ position:absolute; top:calc(12px + env(safe-area-inset-top)); left:18px; font-size:13px; color:#a9b8c8; background:#ffffff10; border:1px solid #ffffff1f; border-radius:999px; padding:5px 12px; }
+  #volver-cara{ position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:40; background:#12345a; color:#eef4fb; border:1px solid #3fa7ff88; border-radius:999px; padding:10px 16px; font-weight:700; }
+  @media (orientation: portrait){
+    #cara{ flex-direction:column; }
+    #cara .lado{ margin:auto 0 0 0; width:100%; padding:20px 22px calc(28px + env(safe-area-inset-bottom)); align-items:center; text-align:center; }
+    #cara .botones-cara{ justify-content:center; }
+  }
+</style>
+<div id="cara" hidden>
+  <canvas id="cara-onda"></canvas>
+  <div class="hora" id="cara-hora"></div>
+  <button type="button" class="esquina" id="cara-ajustes" aria-label="Ajustes">⚙️</button>
+  <div class="lado">
+    <div class="marca">Ferretería DNJR</div>
+    <h2 class="nombre" id="cara-nombre">Morsis</h2>
+    <div class="estado" id="cara-estado">En calma</div>
+    <div class="dicho" id="cara-dicho"></div>
+    <div class="respuesta" id="cara-respuesta"></div>
+    <div class="botones-cara">
+      <button type="button" class="bc principal" id="cara-hablar"><span>🎤</span>Hablar</button>
+      <button type="button" class="bc" id="cara-silenciar"><span>🔕</span>Silenciar</button>
+      <button type="button" class="bc" id="cara-texto"><span>💬</span>Ver texto</button>
+    </div>
+  </div>
+</div>
+<button type="button" id="volver-cara" hidden>🌊 Cara de Morsis</button>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const cara = $('cara'), lienzo = $('cara-onda'), ctx = lienzo.getContext('2d');
+  const guardar = (k, v) => { try{ localStorage.setItem(k, v); }catch(_){ } };
+  const leer = k => { try{ return localStorage.getItem(k); }catch(_){ return null; } };
+  function mostrar(si){ cara.hidden = !si; $('volver-cara').hidden = si; guardar('morsis.cara', si ? '1' : '0'); if (si) dimensionar(); }
+
+  // ---------- estado: sale del texto de estado y de la clase del micrófono de la pantalla de siempre
+  let modo = 'calma', hasta = 0;
+  const NOMBRES = { calma: 'En calma', escuchando: 'Escuchando…', pensando: 'Pensando…', hablando: 'Hablando' };
+  function ponerModo(m){ modo = m; $('cara-estado').textContent = NOMBRES[m] || ''; }
+  function leerEstado(){
+    const t = ($('estado') && $('estado').textContent) || '';
+    const mic = $('mic');
+    if (mic && mic.classList.contains('escuchando')) return ponerModo('escuchando');
+    if (/^🔊/.test(t)) return ponerModo('hablando');
+    if (/^(🤖|⚙️|🔎|⏳)/.test(t)) return ponerModo('pensando');
+    if (/^🎤/.test(t)) return ponerModo('escuchando');
+    if (Date.now() < hasta) return;
+    ponerModo('calma');
+  }
+  const obs = new MutationObserver(leerEstado);
+  if ($('estado')) obs.observe($('estado'), { childList: true, characterData: true, subtree: true });
+  if ($('mic')) obs.observe($('mic'), { attributes: true, attributeFilter: ['class'] });
+
+  // La voz de Morsis: mientras habla la onda se mueve con lo que dice.
+  let golpe = 0;
+  if ('speechSynthesis' in window){
+    const hablar = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = u => {
+      try{
+        u.addEventListener('start', () => { ponerModo('hablando'); hasta = Date.now() + 600000; });
+        u.addEventListener('boundary', () => { golpe = 1; });
+        const fin = () => { hasta = 0; leerEstado(); };
+        u.addEventListener('end', fin); u.addEventListener('error', fin);
+      }catch(_){ }
+      return hablar(u);
+    };
+  }
+
+  // ---------- última respuesta y lo que dijiste (de la conversación de abajo)
+  const conv = $('conversacion');
+  if (conv) new MutationObserver(() => {
+    const ia = conv.querySelectorAll('.msg.ia'), yo = conv.querySelectorAll('.msg.yo');
+    const ultIa = ia[ia.length - 1], ultYo = yo[yo.length - 1];
+    if (ultIa) $('cara-respuesta').textContent = ultIa.textContent.slice(0, 400);
+    if (ultYo) $('cara-dicho').textContent = '«' + ultYo.textContent.slice(0, 120) + '»';
+  }).observe(conv, { childList: true, subtree: true });
+
+  // ---------- botones
+  $('cara-hablar').addEventListener('click', () => { const m = $('mic'); if (m && !m.disabled) m.click(); });
+  function pintarSilencio(){
+    const b = $('btn-modo'); const apagado = b && !/activo/.test(b.className);
+    $('cara-silenciar').classList.toggle('apagado', !!apagado);
+    $('cara-silenciar').firstChild.textContent = apagado ? '🔕' : '🔔';
+    $('cara-silenciar').lastChild.textContent = apagado ? 'Silenciado' : 'Silenciar';
+  }
+  $('cara-silenciar').addEventListener('click', () => { const b = $('btn-modo'); if (b) b.click(); setTimeout(pintarSilencio, 50); });
+  if ($('btn-modo')) new MutationObserver(pintarSilencio).observe($('btn-modo'), { attributes: true, attributeFilter: ['class'] });
+  pintarSilencio(); setTimeout(pintarSilencio, 1500);
+  $('cara-texto').addEventListener('click', () => mostrar(false));
+  $('volver-cara').addEventListener('click', () => mostrar(true));
+  $('cara-ajustes').addEventListener('click', () => { const b = $('btn-ajustes'); if (b) b.click(); });
+  const reloj = () => { const d = new Date(); $('cara-hora').textContent = d.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); };
+  reloj(); setInterval(reloj, 20000);
+
+  // ---------- la onda de luz
+  let W = 0, H = 0, dpr = 1;
+  function dimensionar(){ dpr = Math.min(window.devicePixelRatio || 1, 1.5); W = lienzo.clientWidth; H = lienzo.clientHeight; lienzo.width = W * dpr; lienzo.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  window.addEventListener('resize', dimensionar);
+  const OBJ = { calma: { a: .18, v: .6 }, escuchando: { a: .62, v: 1.8 }, pensando: { a: .38, v: 2.6 }, hablando: { a: .55, v: 1.5 } };
+  let amp = .18, vel = .6, fase = 0, t0 = performance.now(), ultimo = 0;
+  const HILOS = [ { c: '255,255,255', f: 1.0, d: 0, w: 2.4 }, { c: '120,190,255', f: 1.35, d: 1.7, w: 1.8 }, { c: '200,212,224', f: .8, d: 3.1, w: 1.4 } ];
+  function cuadro(ahora){
+    requestAnimationFrame(cuadro);
+    if (cara.hidden || document.hidden) return;
+    if (modo === 'calma' && ahora - ultimo < 40) return;     // en calma, ~25 cuadros por segundo alcanzan
+    const dt = Math.min(.05, (ahora - (ultimo || ahora)) / 1000); ultimo = ahora;
+    const o = OBJ[modo] || OBJ.calma;
+    let objetivo = o.a;
+    if (modo === 'escuchando') objetivo += Math.random() * .25;
+    if (modo === 'hablando') { objetivo += golpe * .45; golpe *= .9; }
+    amp += (objetivo - amp) * .08; vel += (o.v - vel) * .05; fase += dt * vel * 2.2;
+    const respira = modo === 'calma' ? (Math.sin((ahora - t0) / 900) * .5 + .5) * .08 : 0;
+    const vertical = matchMedia('(orientation: portrait)').matches;
+    const cx = vertical ? W / 2 : W * .32, cy = vertical ? H * .36 : H / 2, ancho = vertical ? W * .92 : W * .58;
+    ctx.clearRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(ancho * .45, 120));
+    g.addColorStop(0, `rgba(63,167,255,${.18 + amp * .25})`); g.addColorStop(1, 'rgba(63,167,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const h of HILOS){
+      ctx.beginPath();
+      const alto = (amp + respira) * Math.min(H, 520) * .32;
+      for (let i = 0; i <= 90; i++){
+        const x = i / 90, env = Math.sin(Math.PI * x);              // las puntas quedan finitas, el centro abre
+        const y = Math.sin(x * Math.PI * 2 * h.f + fase + h.d) * Math.sin(x * Math.PI * 3.1 - fase * .7 + h.d) * alto * env * env;
+        const px = cx - ancho / 2 + x * ancho;
+        i ? ctx.lineTo(px, cy + y) : ctx.moveTo(px, cy + y);
+      }
+      ctx.strokeStyle = `rgba(${h.c},.9)`; ctx.lineWidth = h.w; ctx.shadowColor = `rgba(${h.c},.9)`; ctx.shadowBlur = 14;
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
+  }
+  mostrar(leer('morsis.cara') !== '0');
+  dimensionar(); requestAnimationFrame(cuadro); leerEstado();
 })();
 </script>
 </body>
