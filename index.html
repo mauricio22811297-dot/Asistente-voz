@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v76</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v77</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -159,9 +159,11 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=76"></script>
-<script src="nucleo.js?v=76"></script>
-<script src="detector.js?v=76"></script>
+<script src="nativo.js?v=77"></script>
+<script src="astronomy.min.js?v=77"></script>
+<script src="carta.js?v=77"></script>
+<script src="nucleo.js?v=77"></script>
+<script src="detector.js?v=77"></script>
 <script>
 (function(){
   'use strict';
@@ -364,6 +366,7 @@
   const buscadorSistema = N.crearBuscadorSistema({ url: () => config.sistema, codigo: () => config.codigo, getClave: () => config.clave,
     fetchFn: (u, o) => fetch(u, Object.assign({}, o, { signal: AbortSignal.timeout(25000) })) });
   const herramientas = N.crearHerramientas({
+    astronomia: () => ({ A: window.Astronomy, C: window.Carta }),
     ahora: () => new Date(),
     pedirJSON: async url => { const r = await fetch(url, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); },
     tomtom: () => config.tomtom,

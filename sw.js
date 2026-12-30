@@ -1,8 +1,8 @@
 'use strict';
 // Service worker mínimo: guarda la "cáscara" de la app para que abra rápido y sin conexión.
 // Las consultas a Google, al clima y demás NO se guardan: siempre van a internet.
-const VERSION = 'asistente-v76';
-const ARCHIVOS = ['./', './index.html', './nativo.js?v=76', './nucleo.js?v=76', './detector.js?v=76', './manifest.json', './icon-192.png', './icon-512.png'];
+const VERSION = 'asistente-v77';
+const ARCHIVOS = ['./', './index.html', './nativo.js?v=77', './nucleo.js?v=77', './astronomy.min.js?v=77', './carta.js?v=77', './detector.js?v=77', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

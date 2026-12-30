@@ -274,6 +274,34 @@
         }
       },
       {
+        nombre: 'carta_natal',
+        declaracion: {
+          name: 'carta_natal', description: 'Calcula la carta natal (astrología occidental, zodíaco tropical) con las posiciones REALES de los planetas: signo solar, Luna, ascendente, medio cielo y cada planeta con su signo, grado, casa y si estaba retrógrado. Necesita fecha de nacimiento; la hora y el lugar mejoran (sin hora no hay ascendente ni casas). Nunca inventes posiciones: usá siempre esta herramienta.',
+          parameters: { type: 'object', properties: {
+            fecha: { type: 'string', description: 'Fecha de nacimiento AAAA-MM-DD. Ej: "1980-05-03".' },
+            hora: { type: 'string', description: 'Hora local de nacimiento HH:MM en 24 h (opcional). Ej: "14:30".' },
+            lugar: { type: 'string', description: 'Ciudad de nacimiento (opcional). Ej: "Hurlingham", "Rosario".' } }, required: ['fecha'] }
+        },
+        ejecutar: async args => {
+          const astro = contexto.astronomia && contexto.astronomia();
+          if (!astro || !astro.A || !astro.C) return { error: 'No está cargado el calculador de planetas.' };
+          const fecha = String((args && args.fecha) || '').trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: 'Necesito la fecha de nacimiento (día, mes y año).' };
+          const hora = /^\d{1,2}:\d{2}$/.test(String((args && args.hora) || '').trim()) ? String(args.hora).trim().padStart(5, '0') : null;
+          let lat = config.lat, lon = config.lon, lugar = config.lugar || 'el lugar configurado', zona = ZONA;
+          if (args && args.lugar) {
+            const g = await pedirJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(args.lugar)}&count=1&language=es`).catch(() => null);
+            const r = g && g.results && g.results[0];
+            if (!r) return { error: `No encontré el lugar «${args.lugar}».` };
+            lat = r.latitude; lon = r.longitude; zona = r.timezone || ZONA; lugar = [r.name, r.admin1, r.country].filter(Boolean).join(', ');
+          }
+          const utc = astro.C.aUTC(fecha, hora || '12:00', zona);
+          const carta = astro.C.calcular(astro.A, { utc, lat, lon, horaConocida: !!hora && typeof lat === 'number' });
+          return Object.assign({ nacimiento: { fecha, hora: hora || 'sin hora (se usó el mediodía: la Luna puede variar unos grados)', lugar, zona } }, carta,
+            { nota: 'Zodíaco tropical; casas iguales desde el ascendente. Explicalo en palabras simples: primero Sol, Luna y ascendente.' });
+        }
+      },
+      {
         nombre: 'clima',
         declaracion: {
           name: 'clima', description: 'Clima actual, de hoy y mañana, y las ALERTAS oficiales del Servicio Meteorológico Nacional (SMN) para ese lugar. Sin parámetros usa el lugar configurado; con "ciudad" busca esa ciudad. Si trae alertas, decilas primero.',
