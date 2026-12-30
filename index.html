@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v73</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v74</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -158,9 +158,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=73"></script>
-<script src="nucleo.js?v=73"></script>
-<script src="detector.js?v=73"></script>
+<script src="nativo.js?v=74"></script>
+<script src="nucleo.js?v=74"></script>
+<script src="detector.js?v=74"></script>
 <script>
 (function(){
   'use strict';
@@ -407,6 +407,16 @@
     },
     conectores: [N.crearConectorFerreteria({ url: () => config.sistema, codigo: () => config.codigo, compu: () => config.compu, alTarjetas: (t, url) => window.dispatchEvent(new CustomEvent('morsis-tarjetas', { detail: { tarjetas: t, url } })), fetchFn: (u, o) => fetch(u, Object.assign({}, o, { signal: AbortSignal.timeout(40000) })) }).herramienta].concat(window.CONECTORES || [])   // acá se enchufa más adelante el sistema de la ferretería (ver nucleo.js)
   });
+  // Abre un enlace (publicación de Mercado Libre): en la app lo abre afuera (app de Mercado Libre o Chrome).
+  function abrirEnlace(url){
+    if (!/^https:\/\/([a-z0-9-]+\.)*mercadolibre\.com\.ar\//i.test(String(url || ''))) return;
+    if (NATIVO) location.href = url; else window.open(url, '_blank', 'noopener');
+  }
+  window.abrirEnlaceMorsis = abrirEnlace;
+  window.addEventListener('morsis-tarjetas', e => {
+    const t = ((e.detail || {}).tarjetas || []).filter(x => x.tipo === 'ml' && x.url);
+    if (t.length){ window.__ultimasML = t; window.__ultimasMLen = Date.now(); }
+  });
   // La cara de Morsis muestra una tarjeta con el clima cuando se consulta
   herramientas.forEach(h => { if (h.nombre !== 'clima') return; const e = h.ejecutar;
     h.ejecutar = async a => { const r = await e(a); try{ if (r && !r.error && r.ahora) window.dispatchEvent(new CustomEvent('morsis-tarjetas', { detail: { tarjetas: [Object.assign({ tipo: 'clima' }, r)] } })); }catch(_){ } return r; }; });
@@ -448,6 +458,17 @@
       if (ms){ window.__volverAEscuchar = setTimeout(() => { config.manosLibres = true; guardarConfig(); pintarModo(); aplicarPantalla(); iniciarFondo(); anotar('vuelve a escuchar'); }, ms); }
       anotar('desactivado por voz' + (ms ? ' (' + Math.round(ms / 60000) + ' min)' : ''));
       await decir(ms ? `Listo, no escucho por ${apagar[1]} ${apagar[2]}. Después vuelvo sola.` : 'Listo, dejo de escuchar. Para volver, tocá «Manos libres».');
+      textoEnReposo(); return;
+    }
+    // «Mostrame esa publicación» / «abrila» después de preguntar precios de Mercado Libre: se abre la publicación.
+    const ml = window.__ultimasML;
+    if (ml && ml.length && Date.now() - (window.__ultimasMLen || 0) < 15 * 60000
+        && /(?:^|[\s,¿¡])(mostra(me|la|melo|mela)?|abr[ií](me|la|lo|mela|melo)?|ver|quiero ver|pasame|mandame)(?=[\s,]).*\b(publicaci[oó]n|publicaciones|mercado ?libre|link|enlace|la (primera|mas barata|más barata))\b|^\s*(abrila|abrilo|mostrala|mostramela|abrimela)\b/i.test(String(dicho))){
+      mensaje('yo', dicho);
+      const elegida = ml[0];
+      const t = 'Te abro la publicación en Mercado Libre: ' + elegida.titulo + '.';
+      mensaje('ia', t); await decir(t);
+      abrirEnlace(elegida.url);
       textoEnReposo(); return;
     }
     if (/^(charlemos|conversemos|hablemos|modo charla|charla|vamos a charlar)\b/i.test(String(dicho).trim()) && config.manosLibres){
@@ -1046,6 +1067,9 @@
   .tj-chip.ok{ background:#2fb36a2e; border-color:#2fb36a88; }
   .tj-chip.no{ background:#e5484d33; border-color:#e5484d88; }
   .tj-chip.lugar{ background:#3fa7ff26; border-color:#3fa7ff88; font-weight:700; }
+  .tj-abrir{ margin-top:4px; align-self:flex-start; background:#ffe600; color:#2d3277; border:0; border-radius:999px; padding:6px 12px; font-weight:800; font-size:13px; cursor:pointer; }
+  .tj-varios .tj-abrir{ padding:4px 10px; font-size:12px; }
+  .tj-ml .tj-foto{ background:#ffe600; }
   .tj-clima{ width:min(100%, 330px); text-align:center; }
   .tj-clima .ic{ font-size:64px; line-height:1; }
   .tj-clima .tmp{ font-size:64px; font-weight:800; line-height:1; margin-top:4px; }
@@ -1151,6 +1175,23 @@
     info.appendChild(ch);
     return c;
   }
+  function tarjetaML(t, cuantos){
+    const c = el('div', 'tj tj-prod tj-ml' + (cuantos === 1 ? ' uno' : ''));
+    c.appendChild(el('div', 'tj-foto', '🛒'));
+    const info = el('div', 'tj-info'); c.appendChild(info);
+    info.appendChild(el('div', 'tj-desc', t.titulo));
+    if (t.precio_texto) info.appendChild(el('div', 'tj-precio', (t.aproximado ? '≈ ' : '') + t.precio_texto));
+    const ch = el('div', 'tj-chips');
+    ch.appendChild(el('span', 'tj-chip lugar', 'Mercado Libre'));
+    if (t.envio_gratis) ch.appendChild(el('span', 'tj-chip ok', 'Envío gratis'));
+    if (t.tienda_oficial) ch.appendChild(el('span', 'tj-chip', 'Tienda oficial'));
+    if (t.aproximado) ch.appendChild(el('span', 'tj-chip', 'aproximado'));
+    info.appendChild(ch);
+    const b = el('button', 'tj-abrir', 'Abrir publicación ↗');
+    b.addEventListener('click', ev => { ev.stopPropagation(); if (window.abrirEnlaceMorsis) window.abrirEnlaceMorsis(t.url); });
+    info.appendChild(b);
+    return c;
+  }
   function tarjetaClima(t){
     const c = el('div', 'tj tj-clima'), a = t.ahora || {};
     c.appendChild(el('div', 'ic', icono(a.estado)));
@@ -1172,7 +1213,7 @@
     const d = e.detail || {}, lista = (d.tarjetas || []).slice(0, 3); if (!lista.length) return;
     const base = String(d.url || '').replace(/\/+$/, '');
     zonaT.textContent = ''; zonaT.classList.toggle('tj-varios', lista.length > 1);
-    lista.forEach(t => { if (t.tipo === 'producto') zonaT.appendChild(tarjetaProducto(t, base, lista.length)); else if (t.tipo === 'clima') zonaT.appendChild(tarjetaClima(t)); });
+    lista.forEach(t => { if (t.tipo === 'producto') zonaT.appendChild(tarjetaProducto(t, base, lista.length)); else if (t.tipo === 'ml') zonaT.appendChild(tarjetaML(t, lista.length)); else if (t.tipo === 'clima') zonaT.appendChild(tarjetaClima(t)); });
     if (!zonaT.childNodes.length) return;
     zonaT.hidden = false; cara.classList.add('con-tarjetas');
     yoAlMostrar = conv ? conv.querySelectorAll('.msg.yo').length : 0;
