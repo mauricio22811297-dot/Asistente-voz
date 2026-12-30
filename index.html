@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v74</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v75</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -149,6 +149,7 @@
       <textarea id="a-pegarajustes" rows="3" style="width:100%; box-sizing:border-box; margin-top:6px;" placeholder="Pegá acá los ajustes copiados"></textarea>
       <button type="button" id="a-cargarajustes" class="secundario" style="margin:4px 0;">📥 Cargar ajustes</button>
     </details>
+    <button type="button" id="a-diag-enviar" style="margin:4px 0;">📤 Mandar diagnóstico al sistema (para que lo vea Claude)</button>
     <button type="button" id="a-diagnostico" class="secundario" style="margin:4px 0;">🧪 Copiar diagnóstico (para mandárselo a Claude)</button>
     <div class="botones">
       <button type="button" class="secundario" id="a-probar">Probar voz</button>
@@ -158,9 +159,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=74"></script>
-<script src="nucleo.js?v=74"></script>
-<script src="detector.js?v=74"></script>
+<script src="nativo.js?v=75"></script>
+<script src="nucleo.js?v=75"></script>
+<script src="detector.js?v=75"></script>
 <script>
 (function(){
   'use strict';
@@ -883,11 +884,26 @@
   }
   // Pasar los ajustes de un aparato a otro (por ejemplo, de Chrome a la app de Android) copiando y pegando.
   const AJUSTES_QUE_PASAN = ['clave', 'nombre', 'lugar', 'lat', 'lon', 'sistema', 'codigo', 'compu', 'tomtom', 'cuotas', 'palabra', 'aprendidas', 'avisos', 'voz', 'pantalla', 'manosLibres', 'sensibilidad', 'seguirEscuchando', 'soloMiVoz', 'leerWhatsapp', 'estilo', 'waPrivados'];   // puenteWhatsapp NO pasa: es de cada celu
-  $('a-diagnostico').addEventListener('click', async () => {
+  function textoDiagnostico(){
     const t0 = diagnostico.length ? diagnostico[0][0] : Date.now();
     const hora = new Date(t0).toLocaleTimeString('es-AR');
-    const texto = 'Diagnóstico Morsis ' + (document.querySelector('h1 small') || {}).textContent + ' desde ' + hora + '\n'
+    // Ajustes que importan para despertar (sin claves ni códigos)
+    const ajustes = `ajustes: palabra=${config.palabra || 'Morsis'} sensibilidad=${config.sensibilidad || 'media'} soloMiVoz=${!!config.soloMiVoz} manosLibres=${!!config.manosLibres} sinPitidos=${!!config.sinPitidos} grabaciones=${(config.aprendidas || []).length}`;
+    return 'Diagnóstico Morsis ' + (document.querySelector('h1 small') || {}).textContent + ' desde ' + hora + ' (' + new Date().toLocaleString('es-AR') + ')\n' + ajustes + '\n'
       + diagnostico.map(([t, x]) => '+' + ((t - t0) / 1000).toFixed(1) + 's ' + x).join('\n');
+  }
+  $('a-diag-enviar').addEventListener('click', async () => {
+    if (!config.sistema || !config.codigo){ $('a-msg').textContent = 'Para mandarlo, Morsis tiene que estar vinculado al sistema (código de vinculación). Usá «Copiar diagnóstico».'; return; }
+    $('a-msg').textContent = 'Mandando el diagnóstico…';
+    try{
+      const r = await fetch(`${config.sistema}/api/morsis/diagnostico`, { method: 'POST', headers: { Authorization: 'Bearer ' + config.codigo, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto: textoDiagnostico() }), signal: AbortSignal.timeout(20000) });
+      const j = await r.json().catch(() => ({}));
+      $('a-msg').textContent = r.ok ? `✅ Diagnóstico mandado (n° ${j.id}). Avisale a Claude que ya está.` : '❌ ' + (j.error || ('No se pudo mandar (' + r.status + ').'));
+    }catch(e){ $('a-msg').textContent = '❌ No se pudo mandar: ' + (e.message || 'sin conexión') + '. Probá «Copiar diagnóstico».'; }
+  });
+  $('a-diagnostico').addEventListener('click', async () => {
+    const texto = textoDiagnostico();
     try{ await navigator.clipboard.writeText(texto); $('a-msg').textContent = '✅ Diagnóstico copiado: pegalo en el chat con Claude.'; }
     catch(_){ $('a-pegarajustes').closest('details').open = true; $('a-pegarajustes').value = texto; $('a-pegarajustes').select(); $('a-msg').textContent = 'Copiá el texto del cuadro (mantenelo apretado → Seleccionar todo → Copiar) y pegalo en el chat.'; }
   });
