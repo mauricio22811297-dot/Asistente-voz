@@ -169,7 +169,7 @@ class ServicioPalabra : Service(), RecognitionListener {
             // El modelo de voces necesita varios segundos de voz y «Morsis» dura medio segundo: se repite la palabra
             // (sin el silencio de las puntas) hasta unos 6 s.
             val voz = VozPropia.recortar(audio)
-            if (voz.size < VozPropia.TASA / 5) return null
+            if (voz.size < VozPropia.TASA / 5) { oido("👤 (huella: muy poca voz, " + voz.size + " muestras)", false); return null }
             val largo = maxOf(voz.size, VozPropia.TASA * 6)
             val repetido = ShortArray(largo) { voz[it % voz.size] }
             // Se entrega de a medio segundo y se juntan TODAS las huellas que vaya dando: si Vosk cortaba la frase a la
@@ -183,7 +183,8 @@ class ServicioPalabra : Service(), RecognitionListener {
                 i += n
             }
             VozDueno.deJson(r.finalResult)?.let { huellas.add(it) }
-            if (huellas.isEmpty()) null else VozDueno.promedio(huellas)
+            if (huellas.isEmpty()) { oido("👤 (huella: el modelo de voces no devolvió nada con " + String.format(java.util.Locale.US, "%.2f", voz.size.toDouble() / VozPropia.TASA) + " s de voz)", false); null }
+            else VozDueno.promedio(huellas)
         } catch (_: Exception) { null }
     }
 
@@ -259,30 +260,28 @@ class ServicioPalabra : Service(), RecognitionListener {
         // «Morsis». Una charla se parece en el sonido, pero se transcribe como otras palabras ("y entonces le dije").
         // Muy parecida a TODAS tus grabaciones (las charlas del diagnóstico nunca pasaron de ~160 %): no hace falta.
         // Con la radio sonando no hay atajo: el locutor puede sonar parecido, así que siempre se exige entender la palabra.
-        val clarisima = !Radio.sonando && pct(mejor) >= 200 && pct(segunda) >= 180
-        if (!clarisima && !dijoLaPalabra(audio)) return
-        // Por el atajo (sin entender la palabra) solo se despierta si de verdad se pudo confirmar que es tu voz: si no
-        // salía la huella, antes despertaba igual y una radio o una charla fuerte lo prendía cada rato.
-        if (esElDueno(limpio, estricto = clarisima)) main.post { despertar() }
+        // Desde 1.40 no hay atajo de «clarísimo»: el control nuevo deja pasar un Morsis suelto y frena las frases.
+        if (!dijoLaPalabra(audio)) return
+        // Con la radio sonando, si no sale la huella de la voz no se despierta (el locutor podría parecerse).
+        if (esElDueno(limpio, estricto = Radio.sonando)) main.post { despertar() }
     }
 
     private val lockVerifica = Any()
     private var recVerifica: Recognizer? = null
 
     /**
-     * true si Vosk entiende la palabra (o sus parecidas) en el pedazo; si el modelo todavía no está, no se frena.
-     * Escucha con una lista corta (la palabra, sus parecidas y "[unk]" para todo lo demás): con el diccionario
-     * completo, un «Morsis» suelto muchas veces salía vacío («entendí nada») y no despertaba.
+     * Segunda opinión con el reconocedor de palabras (diccionario completo). Desde 1.40:
+     * - entiende la palabra (o algo parecido)  → sí
+     * - no entiende NINGUNA palabra            → sí («Morsis» no está en el diccionario: un Morsis suelto sale vacío)
+     * - una sola palabra que arranca con m/b/n/p (así sale Morsis mal entendido: «mas», «boris», «norris») → sí
+     * - dos o más palabras, u otra palabra      → no (una charla o la radio se transcriben como frases)
+     * Antes (1.36–1.39) escuchaba con una lista corta y en el celu del mostrador devolvía vacío SIEMPRE, así que
+     * frenaba casi todos los «Morsis» de verdad (diagnóstico del 29/12: ni uno entendido en una hora).
      */
     private fun dijoLaPalabra(audio: ShortArray): Boolean = synchronized(lockVerifica) {
         val m = modelo ?: return true
         try {
-            val r = recVerifica ?: run {
-                val voc = vocabulario()
-                val lista = palabra.parecidasParaVerificar().filter { voc == null || voc.contains(it) }
-                (if (lista.isNotEmpty()) Recognizer(m, VozPropia.TASA.toFloat(), JSONArray(lista + "[unk]").toString())
-                 else Recognizer(m, VozPropia.TASA.toFloat())).also { recVerifica = it }
-            }
+            val r = recVerifica ?: Recognizer(m, VozPropia.TASA.toFloat()).also { recVerifica = it }
             try { r.reset() } catch (_: Exception) { }
             // Con un poco de silencio antes y después, para que tome la palabra entera y cierre la frase.
             val pausa = VozPropia.TASA / 5
@@ -290,8 +289,13 @@ class ServicioPalabra : Service(), RecognitionListener {
             System.arraycopy(audio, 0, conBordes, pausa, audio.size)
             r.acceptWaveForm(conBordes, conBordes.size)
             val t = texto(r.finalResult, "text").replace("[unk]", "").trim()
-            if (t.isNotEmpty() && palabra.detecta(t)) { oido("✅ entendí «$t»", false); true }
-            else { oido("🔇 no dijo «" + palabraVisible() + "» (entendí «" + t.ifEmpty { "otra cosa" } + "»)", false); false }
+            val palabras = t.split(" ").filter { it.isNotBlank() }
+            when {
+                t.isNotEmpty() && palabra.detecta(t) -> { oido("✅ entendí «$t»", false); true }
+                palabras.isEmpty() -> { oido("✅ no son palabras del diccionario (como «" + palabraVisible() + "»)", false); true }
+                palabras.size == 1 && palabras[0].first().lowercaseChar() in "mbnp" && palabras[0].length <= 7 -> { oido("✅ entendí «$t» (parecido)", false); true }
+                else -> { oido("🔇 era una frase o otra palabra: «$t»", false); false }
+            }
         } catch (_: Exception) { true }
     }
 
