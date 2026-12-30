@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v75</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v76</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -159,9 +159,9 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=75"></script>
-<script src="nucleo.js?v=75"></script>
-<script src="detector.js?v=75"></script>
+<script src="nativo.js?v=76"></script>
+<script src="nucleo.js?v=76"></script>
+<script src="detector.js?v=76"></script>
 <script>
 (function(){
   'use strict';
@@ -373,6 +373,8 @@
       const j = t => { try{ return JSON.parse(t); }catch(_){ return { error: 'respuesta' }; } };
       return {
         musica: q => j(MorsisNativo.musica(q)), media: a => j(MorsisNativo.media(a)), contactos: n => j(MorsisNativo.contactos(n)),
+        // YouTube: la app abre afuera cualquier enlace que no sea de Morsis (la app de YouTube lo toma)
+        youtube: q => { setTimeout(() => { location.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q); }, 2500); return { ok: true }; },
         llamar: n => j(MorsisNativo.llamar(n)), whatsapp: (n, t) => j(MorsisNativo.whatsapp(n, t)),
         ...(typeof MorsisNativo.wifiLibres === 'function' ? { wifiLibres: () => j(MorsisNativo.wifiLibres()), abrirWifi: () => j(MorsisNativo.abrirWifi()) } : {}),
         eventos: (d, h) => j(MorsisNativo.eventos(String(d), String(h))), crearEvento: (t, i, f) => j(MorsisNativo.crearEvento(t, String(i), String(f))),

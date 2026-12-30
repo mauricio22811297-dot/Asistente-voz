@@ -843,6 +843,22 @@ Si algo no se entendió o es ambiguo, preguntá en una frase corta.`;
         }
       },
       {
+        nombre: 'ver_youtube',
+        declaracion: { name: 'ver_youtube', description: 'Abre YouTube en el celular con lo que quieran ver: un canal de TV en vivo (TN, C5N, LN+, TyC, Telefe…), un video, un tutorial, un partido. Usala para "poné la tele", "quiero ver TN", "poné YouTube", "buscá en YouTube cómo cambiar un cuerito".',
+          parameters: { type: 'object', properties: {
+            que: { type: 'string', description: 'Qué buscar en YouTube. Ej: "TN en vivo", "C5N en vivo", "cómo cambiar un cuerito".' },
+            en_vivo: { type: 'boolean', description: 'true si es un canal de TV o algo en vivo.' } }, required: ['que'] } },
+        ejecutar: async args => {
+          if (!celular.youtube) return { error: 'Para abrir YouTube hace falta la app de Morsis en el celular.' };
+          let que = String((args && args.que) || '').trim().slice(0, 100);
+          if (!que) return { error: 'Falta qué querés ver.' };
+          if (args && args.en_vivo && !/en vivo|vivo|live/i.test(que)) que += ' en vivo';
+          const r = celular.youtube(que);
+          if (r && r.error) return { error: 'No pude abrir YouTube.' };
+          return { ok: true, abriendo: que, nota: 'Se abre YouTube con la búsqueda: el primer resultado suele ser la transmisión; se toca para verla.' };
+        }
+      },
+      {
         nombre: 'poner_radio',
         declaracion: { name: 'poner_radio', description: 'Pone una radio en vivo por internet (AM o FM de Argentina o de donde sea), o la apaga. Ej: "Radio Mitre", "La 100", "Rock & Pop", "Aspen".',
           parameters: { type: 'object', properties: { radio: { type: 'string', description: 'Nombre de la radio. Vacío o "apagar" para apagarla.' } } } },
