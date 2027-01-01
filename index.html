@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v78</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v79</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -135,6 +135,8 @@
       <p class="ayuda" id="a-muestras" style="font-weight:700;"></p>
       <button type="button" id="a-grabar" class="secundario" style="margin:4px 0;">🔴 Grabar la palabra</button>
       <button type="button" id="a-borrarmuestras" class="secundario" style="margin:4px 0;">Borrar mis grabaciones</button>
+      <button type="button" id="a-exportargrab" class="secundario" style="margin:4px 0;">📦 Mandar mis grabaciones (para entrenar el detector)</button>
+      <p class="ayuda" id="a-exportmsg">Sirven para que el detector nuevo aprenda tu voz. Conviene grabar la palabra unas 20 veces: cerca, lejos, normal y fuerte.</p>
       <div class="opcion" style="margin-top:8px;"><input type="checkbox" id="a-solomivoz"><label for="a-solomivoz"><b>👤 Solo mi voz:</b> si otra persona dice «Morsis», no se activa</label></div>
       <p class="ayuda">Al activarlo baja un archivo de 13 MB (una sola vez) y hay que grabar la palabra 5 veces de nuevo. Si alguna vez no te reconoce, en «Copiar diagnóstico» se ve el % de parecido.</p>
       <p class="ayuda" id="a-dueno" style="font-weight:700;"></p>
@@ -164,11 +166,11 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=78"></script>
-<script src="astronomy.min.js?v=78"></script>
-<script src="carta.js?v=78"></script>
-<script src="nucleo.js?v=78"></script>
-<script src="detector.js?v=78"></script>
+<script src="nativo.js?v=79"></script>
+<script src="astronomy.min.js?v=79"></script>
+<script src="carta.js?v=79"></script>
+<script src="nucleo.js?v=79"></script>
+<script src="detector.js?v=79"></script>
 <script>
 (function(){
   'use strict';
@@ -883,9 +885,15 @@
     if (!NATIVO) return;
     $('a-mivoz').hidden = false;
     n = typeof n === 'number' ? n : MorsisNativo.cuantasMuestras();
-    $('a-muestras').textContent = (texto ? texto + ' · ' : '') + 'Grabadas: ' + n + '/5' + (n >= 3 ? ' ✅ (usa tu voz)' : '');
+    let paraEntrenar = ''; try{ if (MorsisNativo.cuantasGrabaciones) paraEntrenar = ' · para entrenar: ' + MorsisNativo.cuantasGrabaciones(); }catch(_){}
+    $('a-muestras').textContent = (texto ? texto + ' · ' : '') + 'Grabadas: ' + n + '/5' + (n >= 3 ? ' ✅ (usa tu voz)' : '') + paraEntrenar;
   }
   if (NATIVO){
+    $('a-exportargrab').addEventListener('click', () => {
+      if (!NATIVO || !MorsisNativo.exportarGrabaciones){ $('a-exportmsg').textContent = 'Esto anda en la app 1.44 o más nueva.'; return; }
+      const n = MorsisNativo.exportarGrabaciones();
+      $('a-exportmsg').textContent = n > 0 ? `Listo: ${n} grabaciones. Elegí «Mi unidad» y guardalo.` : (n === 0 ? 'Todavía no hay grabaciones: tocá «Grabar la palabra».' : 'No pude juntar las grabaciones.');
+    });
     $('a-grabar').addEventListener('click', () => {
       if (!config.manosLibres){ $('a-muestras').textContent = 'Primero activá «Manos libres» (el botón de la pantalla principal).'; return; }
       $('a-grabar').disabled = true; MorsisNativo.grabarMuestra();

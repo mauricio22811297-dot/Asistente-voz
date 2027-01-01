@@ -247,6 +247,7 @@ object VozPropia {
         val f = File(carpeta(dir), "$base.mfcc")
         // El audio también se guarda: con él se arma la "huella de la persona" para «Solo mi voz» (ver VozDueno)
         if (audio != null) DataOutputStream(File(carpeta(dir), "$base.pcm").outputStream().buffered()).use { o -> audio.forEach { o.writeShort(it.toInt()) } }
+        if (audio != null) try { guardarParaEntrenar(dir, audio, base) } catch (_: Exception) { }
         DataOutputStream(f.outputStream().buffered()).use { o ->
             o.writeInt(huella.size); o.writeInt(if (huella.isEmpty()) 0 else huella[0].size)
             huella.forEach { fila -> fila.forEach { o.writeFloat(it.toFloat()) } }
@@ -254,6 +255,25 @@ object VozPropia {
         // Se guardan las 8 más nuevas (cada una con su audio, si lo tiene).
         val viejas = (carpeta(dir).listFiles() ?: emptyArray()).map { it.nameWithoutExtension }.distinct().sortedDescending().drop(8).toSet()
         carpeta(dir).listFiles()?.filter { it.nameWithoutExtension in viejas }?.forEach { it.delete() }
+    }
+
+    /** Carpeta con TODAS las grabaciones de la palabra (hasta 80), para volver a entrenar el detector con tu voz. */
+    fun carpetaEntrenar(dir: File) = File(dir, "entrenar").apply { mkdirs() }
+
+    fun guardarParaEntrenar(dir: File, audio: ShortArray, base: String = "m_" + System.currentTimeMillis()) {
+        val f = File(carpetaEntrenar(dir), "$base.wav")
+        if (!f.exists()) f.writeBytes(wav(audio))
+        (carpetaEntrenar(dir).listFiles() ?: emptyArray()).sortedByDescending { it.name }.drop(80).forEach { it.delete() }
+    }
+
+    /** WAV 16 kHz mono 16 bits. */
+    fun wav(audio: ShortArray): ByteArray {
+        val datos = audio.size * 2
+        val b = java.nio.ByteBuffer.allocate(44 + datos).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray()); b.putInt(36 + datos); b.put("WAVE".toByteArray())
+        b.put("fmt ".toByteArray()); b.putInt(16); b.putShort(1); b.putShort(1); b.putInt(TASA); b.putInt(TASA * 2); b.putShort(2); b.putShort(16)
+        b.put("data".toByteArray()); b.putInt(datos); for (x in audio) b.putShort(x)
+        return b.array()
     }
 
     /** Audios de las muestras (las grabadas antes de «Solo mi voz» no tienen). */

@@ -51,6 +51,34 @@ class Puente(private val act: MainActivity, private val web: WebView) {
         if (sv == null) emitir(JSONObject().put("tipo", "muestra").put("ok", false).put("texto", "Primero activá «Manos libres».").put("total", 0))
         else sv.grabarMuestra()
     }
+    /** Junta las grabaciones de «Morsis» en un zip y abre «Compartir» (para subirlas al entrenamiento de Kaggle). Devuelve cuántas. */
+    @JavascriptInterface fun exportarGrabaciones(): Int {
+        return try {
+            // Las muestras que ya estaban (antes de 1.44) también van
+            val dir = act.filesDir
+            val carpeta = VozPropia.carpeta(dir)
+            (carpeta.listFiles() ?: emptyArray()).filter { it.name.endsWith(".pcm") }.forEach { f ->
+                try {
+                    val n = (f.length() / 2).toInt()
+                    val a = java.io.DataInputStream(f.inputStream().buffered()).use { i -> ShortArray(n) { i.readShort() } }
+                    VozPropia.guardarParaEntrenar(dir, a, f.nameWithoutExtension)
+                } catch (_: Exception) { }
+            }
+            val wavs = (VozPropia.carpetaEntrenar(dir).listFiles() ?: emptyArray()).filter { it.name.endsWith(".wav") }
+            if (wavs.isEmpty()) return 0
+            val salida = java.io.File(act.cacheDir, "fotos").apply { mkdirs() }
+            val zip = java.io.File(salida, "morsis-grabaciones.zip")
+            java.util.zip.ZipOutputStream(zip.outputStream().buffered()).use { z ->
+                for (w in wavs) { z.putNextEntry(java.util.zip.ZipEntry(w.name)); w.inputStream().use { it.copyTo(z) }; z.closeEntry() }
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(act, act.packageName + ".fotos", zip)
+            val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/zip")
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            main.post { act.startActivity(android.content.Intent.createChooser(i, "Mandar mis grabaciones de «Morsis»")) }
+            wavs.size
+        } catch (_: Exception) { -1 }
+    }
+    @JavascriptInterface fun cuantasGrabaciones(): Int = (VozPropia.carpetaEntrenar(act.filesDir).listFiles() ?: emptyArray()).count { it.name.endsWith(".wav") }
     @JavascriptInterface fun borrarMuestras() { ServicioPalabra.instancia?.borrarMuestras() ?: VozPropia.borrar(act.filesDir) }
     @JavascriptInterface fun cuantasMuestras(): Int = ServicioPalabra.instancia?.cuantasMuestras() ?: VozPropia.leer(act.filesDir).size
     @JavascriptInterface fun bateria() { main.post { act.pedirBateria(true) } }
