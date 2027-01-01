@@ -116,6 +116,18 @@ class DetectorEntrenado private constructor(
         return FloatArray(largo) { if (it < lista.size) lista[it] else 0f }
     }
 
+    /** Puntaje máximo que le da a un audio entero (con 1 s de silencio antes y después). Solo con el micrófono parado. */
+    fun puntajeDe(audio: ShortArray, ganancia: Float = 1f): Float {
+        reiniciar()
+        val x = ShortArray(TASA + audio.size + TASA)
+        for (i in audio.indices) x[TASA + i] = (audio[i] * ganancia).coerceIn(-32768f, 32767f).toInt().toShort()
+        var mejor = 0f
+        var i = 0
+        while (i + PASO <= x.size) { mejor = max(mejor, procesar(x.copyOfRange(i, i + PASO))); i += PASO }
+        reiniciar()
+        return mejor
+    }
+
     fun cerrar() { try { mel.close(); emb.close(); ww.close() } catch (_: Exception) { } }
 
     // ------------------------------------------------------------------ escucha continua

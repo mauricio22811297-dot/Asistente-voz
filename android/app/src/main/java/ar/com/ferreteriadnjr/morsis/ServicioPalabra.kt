@@ -99,7 +99,16 @@ class ServicioPalabra : Service(), RecognitionListener {
         thread { prepararModelo() }
         thread {
             val d = DetectorEntrenado.cargar(this)
+            // Prueba con las grabaciones de «Enseñarle cómo digo Morsis» (tu voz real, con este micrófono)
+            val prueba = try {
+                val audios = VozPropia.leerAudios(filesDir).take(8)
+                if (d == null || audios.isEmpty()) "" else audios.joinToString(", ") { a ->
+                    var pico = 0; for (v in a) { val q = if (v < 0) -v.toInt() else v.toInt(); if (q > pico) pico = q }
+                    Math.round(d.puntajeDe(a) * 100).toString() + "%" + (if (pico in 1..7999) "(x4:" + Math.round(d.puntajeDe(a, 4f) * 100) + "%)" else "") + " pico " + pico
+                }
+            } catch (e: Throwable) { "error " + e.javaClass.simpleName }
             main.post {
+                if (prueba.isNotEmpty()) oido("🎯 prueba con tus grabaciones de «Morsis»: $prueba", false)
                 entrenado = d; cargoEntrenado = true
                 oido(if (d != null) "🎯 detector entrenado de «Morsis» listo" + (if (usarEntrenado()) "" else " (pero está elegido el de antes, o la palabra no es Morsis)")
                      else "⚠️ no pude cargar el detector entrenado (" + DetectorEntrenado.ultimoError + "): sigo con el de antes", false)
