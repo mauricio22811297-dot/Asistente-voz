@@ -60,5 +60,7 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("com.alphacephei:vosk-android:0.3.47@aar")
     implementation("androidx.core:core:1.13.1")
+    // Detector entrenado de «Morsis» (openWakeWord): corre los modelos ONNX en el celu
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     testImplementation("junit:junit:4.13.2")
 }

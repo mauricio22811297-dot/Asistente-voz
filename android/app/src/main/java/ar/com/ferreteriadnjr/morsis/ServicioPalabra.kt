@@ -75,6 +75,13 @@ class ServicioPalabra : Service(), RecognitionListener {
     @Volatile private var huellasDueno: List<DoubleArray> = emptyList()
     @Volatile private var umbralDueno = 0.0
     @Volatile private var preparandoVoces = false
+    // Detector entrenado a medida para «Morsis» (desde 1.41): si carga, es el que escucha (ver DetectorEntrenado).
+    @Volatile private var entrenado: DetectorEntrenado? = null
+    private var cargoEntrenado = false
+    private var picoEntrenado = 0f
+    private var ultimoPicoAviso = 0L
+    private var ultimaDeteccion = 0L
+    private fun usarEntrenado() = entrenado != null && Palabra.normal(palabra.palabra) == "morsis" && palabra.detector != "anterior"
     private fun usarVozPropia() = muestras.size >= 3
     private fun grabando() = System.currentTimeMillis() < grabandoHasta
 
@@ -90,6 +97,14 @@ class ServicioPalabra : Service(), RecognitionListener {
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID_FIJA, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         else startForeground(ID_FIJA, n)
         thread { prepararModelo() }
+        thread {
+            val d = DetectorEntrenado.cargar(this)
+            main.post {
+                entrenado = d; cargoEntrenado = true
+                oido(if (d != null) "🎯 detector entrenado de «Morsis» listo" else "⚠️ no pude cargar el detector entrenado: sigo con el de antes", false)
+                detenerEscucha(); aplicar()
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -104,6 +119,7 @@ class ServicioPalabra : Service(), RecognitionListener {
     override fun onDestroy() {
         instancia = null
         detenerEscucha()
+        try { entrenado?.cerrar() } catch (_: Exception) { }
         try { synchronized(lockDueno) { recDueno?.close(); recDueno = null } } catch (_: Exception) { }
         try { synchronized(lockVerifica) { recVerifica?.close(); recVerifica = null } } catch (_: Exception) { }
         try { modelo?.close() } catch (_: Exception) { }
@@ -266,6 +282,33 @@ class ServicioPalabra : Service(), RecognitionListener {
         if (esElDueno(limpio, estricto = Radio.sonando)) main.post { despertar() }
     }
 
+    /** Umbral del detector entrenado según la sensibilidad elegida (openWakeWord usa 0,5 por defecto). */
+    private fun umbralEntrenado() = when (palabra.sensibilidad) { "alta" -> 0.3f; "baja" -> 0.7f; else -> 0.5f }
+
+    /** Cada 80 ms, desde el hilo del micrófono: probabilidad de que se dijo «Morsis». */
+    private fun alPuntaje(p: Float, audio: () -> ShortArray) {
+        val ahora = System.currentTimeMillis()
+        // Para el diagnóstico: el pico de cada «casi» (sin llenar la pantalla cada 80 ms)
+        if (p > picoEntrenado) picoEntrenado = p
+        val u = umbralEntrenado()
+        if (p < u) {
+            if (picoEntrenado >= 0.15f && p < 0.1f && ahora - ultimoPicoAviso > 1500) {
+                oido("🎯 casi: " + Math.round(picoEntrenado * 100) + "% (hace falta " + Math.round(u * 100) + "%)", false)
+                ultimoPicoAviso = ahora; picoEntrenado = 0f
+            } else if (p < 0.1f) picoEntrenado = 0f
+            return
+        }
+        if (ahora - escuchaDesde < 2000) return                 // pitido o final del dictado
+        if (ahora - ultimoDespertar < 2500 || ahora - ultimaDeteccion < 2500) return
+        ultimaDeteccion = ahora
+        oido("🎯 «Morsis» " + Math.round(p * 100) + "% (mínimo " + Math.round(u * 100) + "%)", false)
+        picoEntrenado = 0f; ultimoPicoAviso = ahora
+        if (palabra.soloMiVoz) {
+            val a = VozPropia.recortar(audio())
+            thread { if (esElDueno(a, estricto = Radio.sonando)) main.post { despertar() } }
+        } else main.post { despertar() }
+    }
+
     private val lockVerifica = Any()
     private var recVerifica: Recognizer? = null
 
@@ -377,10 +420,11 @@ class ServicioPalabra : Service(), RecognitionListener {
 
     private fun aplicar() {
         val ahora = System.currentTimeMillis()
-        val debe = (modelo != null || usarVozPropia() || grabando()) && usos == 0 && !pausadoPorUsuario && ahora >= pausaHasta && permiso()
+        val debe = (modelo != null || usarEntrenado() || usarVozPropia() || grabando()) && usos == 0 && !pausadoPorUsuario && ahora >= pausaHasta && permiso()
         if (debe) iniciarEscucha() else detenerEscucha()
         when {
             grabando() -> {}
+            debe && usarEntrenado() -> avisar("Escuchando «Morsis» con el detector entrenado (sensibilidad " + palabra.sensibilidad + ")" + (if (palabra.soloMiVoz && huellasDueno.size >= 3) " · solo tu voz" else ""))
             debe && usarVozPropia() -> avisar("Escuchando «" + palabraVisible() + "» con tu voz (" + muestras.size + " muestras)" + (if (palabra.soloMiVoz && huellasDueno.size >= 3) " · solo tu voz" else ""))
             modelo == null -> {}
             !permiso() -> avisar("Falta el permiso del micrófono: abrí Morsis.")
@@ -408,6 +452,17 @@ class ServicioPalabra : Service(), RecognitionListener {
     private fun palabraVisible() = getSharedPreferences("morsis", MODE_PRIVATE).getString("palabra", "Morsis") ?: "Morsis"
 
     private fun iniciarEscucha() {
+        val ent = entrenado
+        if (ent != null && usarEntrenado() && !grabando()) {
+            if (escucha != null) detenerVosk()
+            detectorVoz?.let { d -> detectorVoz = null; d.detener() }
+            if (!ent.activo) {
+                escuchaDesde = System.currentTimeMillis()
+                ent.iniciar({ p, audio -> alPuntaje(p, audio) }, { e -> avisar("No pude escuchar: $e. Reintento…"); main.postDelayed({ detenerEscucha(); aplicar() }, 5000) })
+            }
+            return
+        }
+        entrenado?.let { if (it.activo) it.detener() }
         if (usarVozPropia() || grabando()) {
             if (escucha != null) detenerVosk()
             if (detectorVoz == null) {
@@ -438,6 +493,7 @@ class ServicioPalabra : Service(), RecognitionListener {
     }
 
     private fun detenerEscucha() {
+        entrenado?.let { if (it.activo) it.detener() }
         detectorVoz?.let { d -> detectorVoz = null; d.detener() }
         detenerVosk()
     }
