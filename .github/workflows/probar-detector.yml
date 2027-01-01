@@ -1,0 +1,14 @@
+name: Probar detector de Morsis
+on:
+  workflow_dispatch:
+  push:
+    paths: ['herramientas/probar_detector.py', 'android/app/src/main/assets/*.onnx', '.github/workflows/probar-detector.yml']
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install -q numpy scipy onnxruntime tqdm requests scikit-learn piper-tts && pip install -q --no-deps openwakeword==0.6.0
+      - run: python herramientas/probar_detector.py
