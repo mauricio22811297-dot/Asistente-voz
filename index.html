@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v77</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v78</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -123,6 +123,11 @@
       <option value="media" selected>Media</option>
       <option value="baja">Baja: hay que decirla clarito (casi nunca se activa sin querer)</option>
     </select>
+    <label class="campo" for="a-detector">Detector de «Morsis» (app)</label>
+    <select id="a-detector">
+      <option value="entrenado" selected>Entrenado (nuevo, 1.41 en adelante)</option>
+      <option value="anterior">El de antes</option>
+    </select>
     <p class="ayuda" id="a-errordetector" style="color:#ff8a8a;"></p>
     <div id="a-mivoz" hidden style="margin:8px 0; padding:8px; border:1px solid var(--borde); border-radius:10px;">
       <div style="font-weight:700;">🎙️ Reconocer mi voz (recomendado)</div>
@@ -159,11 +164,11 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=77"></script>
-<script src="astronomy.min.js?v=77"></script>
-<script src="carta.js?v=77"></script>
-<script src="nucleo.js?v=77"></script>
-<script src="detector.js?v=77"></script>
+<script src="nativo.js?v=78"></script>
+<script src="astronomy.min.js?v=78"></script>
+<script src="carta.js?v=78"></script>
+<script src="nucleo.js?v=78"></script>
+<script src="detector.js?v=78"></script>
 <script>
 (function(){
   'use strict';
@@ -188,7 +193,7 @@
   const guardarConfig = () => {
     almacen.set(CLAVE_CONFIG, JSON.stringify(config));
     // La app escucha «Morsis» por su cuenta (con la pantalla apagada): se le pasa la palabra y lo aprendido.
-    if (NATIVO){ try{ MorsisNativo.configurar(JSON.stringify({ palabra: config.palabra || 'Morsis', aprendidas: config.aprendidas || [], sensibilidad: config.sensibilidad || 'media', soloMiVoz: !!config.soloMiVoz, puenteWhatsapp: !!config.puenteWhatsapp, sistema: config.sistema || '', codigo: config.codigo || '' })); }catch(_){} }
+    if (NATIVO){ try{ MorsisNativo.configurar(JSON.stringify({ palabra: config.palabra || 'Morsis', aprendidas: config.aprendidas || [], sensibilidad: config.sensibilidad || 'media', detector: config.detector || 'entrenado', soloMiVoz: !!config.soloMiVoz, puenteWhatsapp: !!config.puenteWhatsapp, sistema: config.sistema || '', codigo: config.codigo || '' })); }catch(_){} }
   };
 
   // ------------------------------------------------ conversación en pantalla
@@ -835,7 +840,7 @@
   const dlg = $('dlg-ajustes');
   function abrirAjustes(){
     $('a-clave').value = config.clave; $('a-nombre').value = config.nombre; $('a-lugar').value = config.lugar;
-    $('a-palabra').value = config.palabra; $('a-sensibilidad').value = config.sensibilidad || 'media'; $('a-sistema').value = config.sistema; $('a-codigo').value = config.codigo; $('a-compu').value = config.compu || ''; $('a-tomtom').value = config.tomtom || ''; $('a-cuotas').value = config.cuotas || ''; $('a-avisos').checked = config.avisos !== false; $('a-sinpitidos').checked = !!config.sinPitidos; $('a-errordetector').textContent = config.errorDetector ? '⚠️ Último error del detector: ' + config.errorDetector : ''; pintarAprendidas(); pintarMuestras(); $('a-voz').checked = !!config.voz; $('a-seguir').checked = !!config.seguirEscuchando; $('a-solomivoz').checked = !!config.soloMiVoz; $('a-leerwa').checked = !!config.leerWhatsapp; $('a-puentewa').checked = !!config.puenteWhatsapp; $('a-estilo').value = config.estilo || ''; $('a-waprivados').value = config.waPrivados || ''; pintarWhatsapp(); $('a-pantalla').checked = !!config.pantalla; $('a-msg').textContent = '';
+    $('a-palabra').value = config.palabra; $('a-sensibilidad').value = config.sensibilidad || 'media'; $('a-detector').value = config.detector || 'entrenado'; $('a-sistema').value = config.sistema; $('a-codigo').value = config.codigo; $('a-compu').value = config.compu || ''; $('a-tomtom').value = config.tomtom || ''; $('a-cuotas').value = config.cuotas || ''; $('a-avisos').checked = config.avisos !== false; $('a-sinpitidos').checked = !!config.sinPitidos; $('a-errordetector').textContent = config.errorDetector ? '⚠️ Último error del detector: ' + config.errorDetector : ''; pintarAprendidas(); pintarMuestras(); $('a-voz').checked = !!config.voz; $('a-seguir').checked = !!config.seguirEscuchando; $('a-solomivoz').checked = !!config.soloMiVoz; $('a-leerwa').checked = !!config.leerWhatsapp; $('a-puentewa').checked = !!config.puenteWhatsapp; $('a-estilo').value = config.estilo || ''; $('a-waprivados').value = config.waPrivados || ''; pintarWhatsapp(); $('a-pantalla').checked = !!config.pantalla; $('a-msg').textContent = '';
     if (!dlg.open) dlg.showModal();
   }
   $('btn-ajustes').addEventListener('click', abrirAjustes);
@@ -888,12 +893,12 @@
     $('a-borrarmuestras').addEventListener('click', () => { if (confirm('¿Borrar tus grabaciones de la palabra?')){ MorsisNativo.borrarMuestras(); setTimeout(() => pintarMuestras(), 400); } });
   }
   // Pasar los ajustes de un aparato a otro (por ejemplo, de Chrome a la app de Android) copiando y pegando.
-  const AJUSTES_QUE_PASAN = ['clave', 'nombre', 'lugar', 'lat', 'lon', 'sistema', 'codigo', 'compu', 'tomtom', 'cuotas', 'palabra', 'aprendidas', 'avisos', 'voz', 'pantalla', 'manosLibres', 'sensibilidad', 'seguirEscuchando', 'soloMiVoz', 'leerWhatsapp', 'estilo', 'waPrivados'];   // puenteWhatsapp NO pasa: es de cada celu
+  const AJUSTES_QUE_PASAN = ['clave', 'nombre', 'lugar', 'lat', 'lon', 'sistema', 'codigo', 'compu', 'tomtom', 'cuotas', 'palabra', 'aprendidas', 'avisos', 'voz', 'pantalla', 'manosLibres', 'sensibilidad', 'detector', 'seguirEscuchando', 'soloMiVoz', 'leerWhatsapp', 'estilo', 'waPrivados'];   // puenteWhatsapp NO pasa: es de cada celu
   function textoDiagnostico(){
     const t0 = diagnostico.length ? diagnostico[0][0] : Date.now();
     const hora = new Date(t0).toLocaleTimeString('es-AR');
     // Ajustes que importan para despertar (sin claves ni códigos)
-    const ajustes = `ajustes: palabra=${config.palabra || 'Morsis'} sensibilidad=${config.sensibilidad || 'media'} soloMiVoz=${!!config.soloMiVoz} manosLibres=${!!config.manosLibres} sinPitidos=${!!config.sinPitidos} grabaciones=${(config.aprendidas || []).length}`;
+    const ajustes = `ajustes: palabra=${config.palabra || 'Morsis'} sensibilidad=${config.sensibilidad || 'media'} detector=${config.detector || 'entrenado'} soloMiVoz=${!!config.soloMiVoz} manosLibres=${!!config.manosLibres} sinPitidos=${!!config.sinPitidos} grabaciones=${(config.aprendidas || []).length}`;
     return 'Diagnóstico Morsis ' + (document.querySelector('h1 small') || {}).textContent + ' desde ' + hora + ' (' + new Date().toLocaleString('es-AR') + ')\n' + ajustes + '\n'
       + diagnostico.map(([t, x]) => '+' + ((t - t0) / 1000).toFixed(1) + 's ' + x).join('\n');
   }
@@ -947,7 +952,7 @@
       }catch(_){ msg.textContent = 'No pude buscar la ciudad (¿sin internet?).'; return; }
     }
     config.clave = $('a-clave').value.trim(); config.nombre = $('a-nombre').value.trim();
-    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.puenteWhatsapp = $('a-puentewa').checked; if (config.puenteWhatsapp){ config.leerWhatsapp = false; config.manosLibres = false; config.avisos = false; if (NATIVO){ MorsisNativo.escucharPalabra(false); try{ MorsisNativo.contactos('permiso'); }catch(_){} } try{ pintarModo(); }catch(_){} } config.estilo = $('a-estilo').value.trim().slice(0, 300); config.waPrivados = $('a-waprivados').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
+    config.palabra = $('a-palabra').value.trim() || 'Morsis'; config.sensibilidad = $('a-sensibilidad').value; config.detector = $('a-detector').value; config.sistema = $('a-sistema').value.trim().replace(/\/+$/, ''); config.codigo = $('a-codigo').value.trim(); config.compu = $('a-compu').value.trim(); config.tomtom = $('a-tomtom').value.trim(); config.cuotas = $('a-cuotas').value.trim(); config.avisos = $('a-avisos').checked; const antesSinPitidos = config.sinPitidos; config.sinPitidos = $('a-sinpitidos').checked; if (antesSinPitidos !== config.sinPitidos){ detenerFondo(); if (detector && !config.sinPitidos){ detector.detener(); detector = null; detectorListo = false; } } config.voz = $('a-voz').checked; config.seguirEscuchando = $('a-seguir').checked; config.soloMiVoz = $('a-solomivoz').checked; config.leerWhatsapp = $('a-leerwa').checked; config.puenteWhatsapp = $('a-puentewa').checked; if (config.puenteWhatsapp){ config.leerWhatsapp = false; config.manosLibres = false; config.avisos = false; if (NATIVO){ MorsisNativo.escucharPalabra(false); try{ MorsisNativo.contactos('permiso'); }catch(_){} } try{ pintarModo(); }catch(_){} } config.estilo = $('a-estilo').value.trim().slice(0, 300); config.waPrivados = $('a-waprivados').value.trim().slice(0, 300); config.pantalla = $('a-pantalla').checked;
     guardarConfig(); aplicarPantalla(); pintarModo(); dlg.close(); iniciarFondo();
     mensaje('ia', config.clave ? 'Listo, guardé tus ajustes.' : 'Guardé tus ajustes, pero todavía falta la clave de Google.');
   });

@@ -39,7 +39,9 @@ class DetectorEntrenado private constructor(
             val op = OrtSession.SessionOptions().apply { setIntraOpNumThreads(1); setInterOpNumThreads(1) }
             fun abrir(n: String) = env.createSession(ctx.assets.open(n).use { it.readBytes() }, op)
             DetectorEntrenado(env, abrir("melspectrogram.onnx"), abrir("embedding_model.onnx"), abrir("morsis.onnx"))
-        } catch (_: Throwable) { null }
+        } catch (e: Throwable) { ultimoError = (e.javaClass.simpleName + ": " + (e.message ?: "")).take(200); null }
+
+        @Volatile var ultimoError = ""
     }
 
     private val nombreMel = mel.inputNames.first()
@@ -125,7 +127,7 @@ class DetectorEntrenado private constructor(
      * (para la huella de «Solo mi voz»).
      */
     @SuppressLint("MissingPermission")
-    fun iniciar(alPuntaje: (Float, () -> ShortArray) -> Unit, alError: (String) -> Unit) {
+    fun iniciar(alPuntaje: (Float, () -> ShortArray, Int) -> Unit, alError: (String) -> Unit) {
         if (corriendo) return
         corriendo = true
         reiniciar()
@@ -148,9 +150,11 @@ class DetectorEntrenado private constructor(
                     while (leidos < PASO && corriendo) { val n = rec.read(paso, leidos, PASO - leidos); if (n <= 0) break; leidos += n }
                     if (!corriendo || leidos < PASO) break
                     for (x in paso) { historia[pos] = x; pos = (pos + 1) % historia.size }
-                    val p = try { procesar(paso) } catch (e: Exception) { alError("falló el detector: " + (e.message ?: "error")); break }
+                    val p = try { procesar(paso) } catch (e: Throwable) { alError("falló el detector: " + e.javaClass.simpleName + " " + (e.message ?: "").take(150)); break }
                     val foto = pos
-                    alPuntaje(p) { ShortArray(historia.size) { historia[(foto + it) % historia.size] } }
+                    var pico = 0
+                    for (x in paso) { val a = if (x < 0) -x.toInt() else x.toInt(); if (a > pico) pico = a }
+                    alPuntaje(p, { ShortArray(historia.size) { historia[(foto + it) % historia.size] } }, pico)
                 }
             } catch (_: Exception) {
             } finally {

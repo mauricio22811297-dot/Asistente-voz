@@ -101,7 +101,8 @@ class ServicioPalabra : Service(), RecognitionListener {
             val d = DetectorEntrenado.cargar(this)
             main.post {
                 entrenado = d; cargoEntrenado = true
-                oido(if (d != null) "🎯 detector entrenado de «Morsis» listo" else "⚠️ no pude cargar el detector entrenado: sigo con el de antes", false)
+                oido(if (d != null) "🎯 detector entrenado de «Morsis» listo" + (if (usarEntrenado()) "" else " (pero está elegido el de antes, o la palabra no es Morsis)")
+                     else "⚠️ no pude cargar el detector entrenado (" + DetectorEntrenado.ultimoError + "): sigo con el de antes", false)
                 detenerEscucha(); aplicar()
             }
         }
@@ -286,8 +287,23 @@ class ServicioPalabra : Service(), RecognitionListener {
     private fun umbralEntrenado() = when (palabra.sensibilidad) { "alta" -> 0.3f; "baja" -> 0.7f; else -> 0.5f }
 
     /** Cada 80 ms, desde el hilo del micrófono: probabilidad de que se dijo «Morsis». */
-    private fun alPuntaje(p: Float, audio: () -> ShortArray) {
+    private var ventanaDesde = 0L
+    private var ventanaMax = 0f
+    private var ventanaVoz = 0
+    private var ventanaPasos = 0
+
+    private fun alPuntaje(p: Float, audio: () -> ShortArray, nivel: Int) {
         val ahora = System.currentTimeMillis()
+        // Cada 3 s, si hubo sonido fuerte: cuánto le dio el detector (para ver en el diagnóstico si oye y cuánto le falta)
+        if (ventanaDesde == 0L) ventanaDesde = ahora
+        if (p > ventanaMax) ventanaMax = p
+        if (nivel > 600) ventanaVoz++
+        ventanaPasos++
+        if (ahora - ventanaDesde >= 3000) {
+            if (ventanaVoz >= 3) oido("🎯 oí sonido (" + ventanaVoz * 80 + " ms): puntaje máx " + Math.round(ventanaMax * 100) + "% · necesita " + Math.round(umbralEntrenado() * 100) + "%", false)
+            else if (ventanaPasos < 20) oido("⚠️ el detector va lento: " + ventanaPasos + " pasos en 3 s", false)
+            ventanaDesde = ahora; ventanaMax = 0f; ventanaVoz = 0; ventanaPasos = 0
+        }
         // Para el diagnóstico: el pico de cada «casi» (sin llenar la pantalla cada 80 ms)
         if (p > picoEntrenado) picoEntrenado = p
         val u = umbralEntrenado()
@@ -458,7 +474,7 @@ class ServicioPalabra : Service(), RecognitionListener {
             detectorVoz?.let { d -> detectorVoz = null; d.detener() }
             if (!ent.activo) {
                 escuchaDesde = System.currentTimeMillis()
-                ent.iniciar({ p, audio -> alPuntaje(p, audio) }, { e -> avisar("No pude escuchar: $e. Reintento…"); main.postDelayed({ detenerEscucha(); aplicar() }, 5000) })
+                ent.iniciar({ p, audio, nivel -> alPuntaje(p, audio, nivel) }, { e -> avisar("No pude escuchar: $e. Reintento…"); main.postDelayed({ detenerEscucha(); aplicar() }, 5000) })
             }
             return
         }
