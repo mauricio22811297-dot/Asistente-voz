@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v79</small></h1>
+  <h1>🎙️ Asistente <small style="font-size:11px; color:var(--suave); font-weight:400;">v80</small></h1>
   <button class="icono" id="btn-ajustes" aria-label="Ajustes">⚙️ Ajustes</button>
 </header>
 
@@ -135,8 +135,9 @@
       <p class="ayuda" id="a-muestras" style="font-weight:700;"></p>
       <button type="button" id="a-grabar" class="secundario" style="margin:4px 0;">🔴 Grabar la palabra</button>
       <button type="button" id="a-borrarmuestras" class="secundario" style="margin:4px 0;">Borrar mis grabaciones</button>
-      <button type="button" id="a-exportargrab" class="secundario" style="margin:4px 0;">📦 Mandar mis grabaciones (para entrenar el detector)</button>
-      <p class="ayuda" id="a-exportmsg">Sirven para que el detector nuevo aprenda tu voz. Conviene grabar la palabra unas 20 veces: cerca, lejos, normal y fuerte.</p>
+      <button type="button" id="a-subirgrab" class="secundario" style="margin:4px 0;">📤 Subir mis grabaciones al entrenamiento</button>
+      <p class="ayuda" id="a-exportmsg">Sirven para que el detector nuevo aprenda tu voz. Conviene grabar la palabra unas 20 veces: cerca, lejos, normal y fuerte. También se suben solas una vez por día, y el detector nuevo se baja solo.</p>
+      <button type="button" id="a-exportargrab" class="secundario" style="margin:4px 0;">📦 Compartir las grabaciones como archivo</button>
       <div class="opcion" style="margin-top:8px;"><input type="checkbox" id="a-solomivoz"><label for="a-solomivoz"><b>👤 Solo mi voz:</b> si otra persona dice «Morsis», no se activa</label></div>
       <p class="ayuda">Al activarlo baja un archivo de 13 MB (una sola vez) y hay que grabar la palabra 5 veces de nuevo. Si alguna vez no te reconoce, en «Copiar diagnóstico» se ve el % de parecido.</p>
       <p class="ayuda" id="a-dueno" style="font-weight:700;"></p>
@@ -166,11 +167,11 @@
   </form>
 </dialog>
 
-<script src="nativo.js?v=79"></script>
-<script src="astronomy.min.js?v=79"></script>
-<script src="carta.js?v=79"></script>
-<script src="nucleo.js?v=79"></script>
-<script src="detector.js?v=79"></script>
+<script src="nativo.js?v=80"></script>
+<script src="astronomy.min.js?v=80"></script>
+<script src="carta.js?v=80"></script>
+<script src="nucleo.js?v=80"></script>
+<script src="detector.js?v=80"></script>
 <script>
 (function(){
   'use strict';
@@ -889,6 +890,7 @@
     $('a-muestras').textContent = (texto ? texto + ' · ' : '') + 'Grabadas: ' + n + '/5' + (n >= 3 ? ' ✅ (usa tu voz)' : '') + paraEntrenar;
   }
   if (NATIVO){
+    $('a-subirgrab').addEventListener('click', () => subirGrabaciones(false));
     $('a-exportargrab').addEventListener('click', () => {
       if (!NATIVO || !MorsisNativo.exportarGrabaciones){ $('a-exportmsg').textContent = 'Esto anda en la app 1.44 o más nueva.'; return; }
       const n = MorsisNativo.exportarGrabaciones();
@@ -920,6 +922,40 @@
       $('a-msg').textContent = r.ok ? `✅ Diagnóstico mandado (n° ${j.id}). Avisale a Claude que ya está.` : '❌ ' + (j.error || ('No se pudo mandar (' + r.status + ').'));
     }catch(e){ $('a-msg').textContent = '❌ No se pudo mandar: ' + (e.message || 'sin conexión') + '. Probá «Copiar diagnóstico».'; }
   });
+  // --- Entrenar «Morsis» con tu voz: subir grabaciones y bajar el detector nuevo (ver morsis-entrenar.js del sistema)
+  async function subirGrabaciones(callado){
+    const msg = t => { if (!callado) $('a-exportmsg').textContent = t; };
+    if (!NATIVO || !MorsisNativo.grabacionesB64){ msg('Esto anda en la app 1.46 o más nueva.'); return; }
+    if (!config.sistema || !config.codigo){ msg('Morsis tiene que estar vinculado al sistema (código de vinculación).'); return; }
+    let desde = 0, nuevas = 0, total = 0;
+    try{
+      for (;;){
+        const tanda = JSON.parse(MorsisNativo.grabacionesB64(desde, 10) || '[]');
+        if (!tanda.length) break;
+        msg(`Subiendo… (${desde + tanda.length})`);
+        const r = await fetch(`${config.sistema}/api/morsis/grabaciones`, { method: 'POST', headers: { Authorization: 'Bearer ' + config.codigo, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ archivos: tanda }), signal: AbortSignal.timeout(30000) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok){ msg('❌ ' + (j.error || ('No se pudo subir (' + r.status + ').'))); return; }
+        nuevas += j.nuevas || 0; total = j.total || total; desde += tanda.length;
+      }
+      try{ localStorage.setItem('morsis-subida', String(Date.now())); }catch(_){}
+      msg(desde ? `✅ Listo: ${nuevas} nuevas. En el sistema hay ${total} grabaciones tuyas para entrenar.` : 'Todavía no hay grabaciones: tocá «Grabar la palabra».');
+    }catch(e){ msg('❌ No se pudo subir: ' + (e.message || 'sin conexión')); }
+  }
+  async function bajarDetectorNuevo(){
+    if (!NATIVO || !MorsisNativo.versionModelo || !config.sistema || !config.codigo) return;
+    try{
+      const r = await fetch(`${config.sistema}/api/morsis/modelo?version=${MorsisNativo.versionModelo()}`, { headers: { Authorization: 'Bearer ' + config.codigo }, signal: AbortSignal.timeout(30000) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.nuevo && j.onnx_b64 && MorsisNativo.instalarModelo(j.onnx_b64, j.version)) anotar('🎯 bajé el detector nuevo (versión ' + j.version + ')');
+    }catch(_){}
+  }
+  setTimeout(() => {
+    bajarDetectorNuevo();
+    let ult = 0; try{ ult = Number(localStorage.getItem('morsis-subida') || 0); }catch(_){}
+    if (Date.now() - ult > 20 * 3600 * 1000) subirGrabaciones(true);
+  }, 15000);
   $('a-diagnostico').addEventListener('click', async () => {
     const texto = textoDiagnostico();
     try{ await navigator.clipboard.writeText(texto); $('a-msg').textContent = '✅ Diagnóstico copiado: pegalo en el chat con Claude.'; }

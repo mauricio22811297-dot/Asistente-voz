@@ -38,7 +38,10 @@ class DetectorEntrenado private constructor(
             val env = OrtEnvironment.getEnvironment()
             val op = OrtSession.SessionOptions().apply { setIntraOpNumThreads(1); setInterOpNumThreads(1) }
             fun abrir(n: String) = env.createSession(ctx.assets.open(n).use { it.readBytes() }, op)
-            DetectorEntrenado(env, abrir("melspectrogram.onnx"), abrir("embedding_model.onnx"), abrir("morsis.onnx"))
+            // El modelo entrenado con tu voz (bajado del sistema) va primero; si falla, el que vino con la app
+            val propio = java.io.File(ctx.filesDir, "detector/morsis.onnx")
+            val ww = if (propio.exists()) try { env.createSession(propio.readBytes(), op) } catch (_: Throwable) { abrir("morsis.onnx") } else abrir("morsis.onnx")
+            DetectorEntrenado(env, abrir("melspectrogram.onnx"), abrir("embedding_model.onnx"), ww)
         } catch (e: Throwable) { ultimoError = (e.javaClass.simpleName + ": " + (e.message ?: "")).take(200); null }
 
         @Volatile var ultimoError = ""

@@ -296,6 +296,19 @@ class ServicioPalabra : Service(), RecognitionListener {
     private fun umbralEntrenado() = when (palabra.sensibilidad) { "alta" -> 0.3f; "baja" -> 0.7f; else -> 0.5f }
 
     /** Cada 80 ms, desde el hilo del micrófono: probabilidad de que se dijo «Morsis». */
+    /** Cambia el detector por el modelo nuevo (bajado del sistema). */
+    fun recargarDetector() {
+        main.post {
+            detenerEscucha()
+            val viejo = entrenado; entrenado = null
+            thread {
+                try { viejo?.cerrar() } catch (_: Exception) { }
+                val d = DetectorEntrenado.cargar(this)
+                main.post { entrenado = d; oido(if (d != null) "🎯 detector nuevo (entrenado con tu voz) cargado" else "⚠️ no pude cargar el detector nuevo", false); aplicar() }
+            }
+        }
+    }
+
     @Volatile private var ultimoAudio: (() -> ShortArray)? = null
     @Volatile private var ultimaVoz = 0L
 

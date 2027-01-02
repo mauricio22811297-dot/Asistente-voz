@@ -54,19 +54,23 @@ class Puente(private val act: MainActivity, private val web: WebView) {
         if (sv == null) emitir(JSONObject().put("tipo", "muestra").put("ok", false).put("texto", "Primero activá «Manos libres».").put("total", 0))
         else sv.grabarMuestra()
     }
+    /** Las muestras que ya estaban (antes de 1.44) también van a la carpeta de entrenar. */
+    private fun juntarGrabaciones() {
+        val dir = act.filesDir
+        (VozPropia.carpeta(dir).listFiles() ?: emptyArray()).filter { it.name.endsWith(".pcm") }.forEach { f ->
+            try {
+                val n = (f.length() / 2).toInt()
+                val a = java.io.DataInputStream(f.inputStream().buffered()).use { i -> ShortArray(n) { i.readShort() } }
+                VozPropia.guardarParaEntrenar(dir, a, f.nameWithoutExtension)
+            } catch (_: Exception) { }
+        }
+    }
+
     /** Junta las grabaciones de «Morsis» en un zip y abre «Compartir» (para subirlas al entrenamiento de Kaggle). Devuelve cuántas. */
     @JavascriptInterface fun exportarGrabaciones(): Int {
         return try {
-            // Las muestras que ya estaban (antes de 1.44) también van
+            juntarGrabaciones()
             val dir = act.filesDir
-            val carpeta = VozPropia.carpeta(dir)
-            (carpeta.listFiles() ?: emptyArray()).filter { it.name.endsWith(".pcm") }.forEach { f ->
-                try {
-                    val n = (f.length() / 2).toInt()
-                    val a = java.io.DataInputStream(f.inputStream().buffered()).use { i -> ShortArray(n) { i.readShort() } }
-                    VozPropia.guardarParaEntrenar(dir, a, f.nameWithoutExtension)
-                } catch (_: Exception) { }
-            }
             val wavs = (VozPropia.carpetaEntrenar(dir).listFiles() ?: emptyArray()).filter { it.name.endsWith(".wav") }
             if (wavs.isEmpty()) return 0
             val salida = java.io.File(act.cacheDir, "fotos").apply { mkdirs() }
@@ -81,6 +85,24 @@ class Puente(private val act: MainActivity, private val web: WebView) {
             wavs.size
         } catch (_: Exception) { -1 }
     }
+    /** Grabaciones para subir al sistema: JSON [{nombre, wav_b64}] (de a tandas). */
+    @JavascriptInterface fun grabacionesB64(desde: Int, cuantas: Int): String {
+        juntarGrabaciones()
+        val wavs = (VozPropia.carpetaEntrenar(act.filesDir).listFiles() ?: emptyArray()).filter { it.name.endsWith(".wav") }.sortedBy { it.name }
+        val arr = org.json.JSONArray()
+        for (w in wavs.drop(desde).take(cuantas)) arr.put(JSONObject().put("nombre", w.name).put("wav_b64", android.util.Base64.encodeToString(w.readBytes(), android.util.Base64.NO_WRAP)))
+        return arr.toString()
+    }
+    @JavascriptInterface fun versionModelo(): Int = act.getSharedPreferences("detector", 0).getInt("version", 0)
+    @JavascriptInterface fun instalarModelo(b64: String, version: Int): Boolean = try {
+        val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+        val dir = java.io.File(act.filesDir, "detector").apply { mkdirs() }
+        val tmp = java.io.File(dir, "nuevo.onnx"); tmp.writeBytes(bytes)
+        tmp.renameTo(java.io.File(dir, "morsis.onnx"))
+        act.getSharedPreferences("detector", 0).edit().putInt("version", version).apply()
+        ServicioPalabra.instancia?.recargarDetector()
+        true
+    } catch (_: Exception) { false }
     @JavascriptInterface fun cuantasGrabaciones(): Int = (VozPropia.carpetaEntrenar(act.filesDir).listFiles() ?: emptyArray()).count { it.name.endsWith(".wav") }
     @JavascriptInterface fun borrarMuestras() { ServicioPalabra.instancia?.borrarMuestras() ?: VozPropia.borrar(act.filesDir) }
     @JavascriptInterface fun cuantasMuestras(): Int = ServicioPalabra.instancia?.cuantasMuestras() ?: VozPropia.leer(act.filesDir).size
