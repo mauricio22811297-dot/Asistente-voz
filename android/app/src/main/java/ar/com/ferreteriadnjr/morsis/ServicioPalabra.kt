@@ -296,6 +296,29 @@ class ServicioPalabra : Service(), RecognitionListener {
     private fun umbralEntrenado() = when (palabra.sensibilidad) { "alta" -> 0.3f; "baja" -> 0.7f; else -> 0.5f }
 
     /** Cada 80 ms, desde el hilo del micrófono: probabilidad de que se dijo «Morsis». */
+    @Volatile private var ultimoAudio: (() -> ShortArray)? = null
+    @Volatile private var ultimaVoz = 0L
+
+    /**
+     * Se llama cuando tocás el micrófono a mano. Si hubo voz en los últimos 4 s y Morsis no se despertó,
+     * es casi seguro que dijiste «Morsis» y no te oyó: ese audio se guarda para volver a entrenar el detector.
+     */
+    fun guardarPerdida() {
+        val ahora = System.currentTimeMillis()
+        val a = ultimoAudio ?: return
+        if (!usarEntrenado() || ahora - ultimaVoz > 4000 || ahora - ultimoDespertar < 6000) return
+        thread {
+            try {
+                val voz = VozPropia.recortar(a())
+                val d = VozPropia.duracion(voz)
+                if (d in 0.3..2.5) {
+                    VozPropia.guardarParaEntrenar(filesDir, voz, "perdida_" + ahora)
+                    main.post { oido("💾 no te oí: guardé ese audio (" + String.format("%.1f", d) + " s) para entrenar el detector", false) }
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
     private var ventanaDesde = 0L
     private var ventanaMax = 0f
     private var ventanaVoz = 0
@@ -306,7 +329,8 @@ class ServicioPalabra : Service(), RecognitionListener {
         // Cada 3 s, si hubo sonido fuerte: cuánto le dio el detector (para ver en el diagnóstico si oye y cuánto le falta)
         if (ventanaDesde == 0L) ventanaDesde = ahora
         if (p > ventanaMax) ventanaMax = p
-        if (nivel > 600) ventanaVoz++
+        if (nivel > 600) { ventanaVoz++; ultimaVoz = ahora }
+        ultimoAudio = audio
         ventanaPasos++
         if (ahora - ventanaDesde >= 3000) {
             if (ventanaVoz >= 3) oido("🎯 oí sonido (" + ventanaVoz * 80 + " ms): puntaje máx " + Math.round(ventanaMax * 100) + "% · necesita " + Math.round(umbralEntrenado() * 100) + "%", false)

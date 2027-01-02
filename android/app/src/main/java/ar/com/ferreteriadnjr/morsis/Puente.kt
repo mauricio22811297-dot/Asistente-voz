@@ -38,7 +38,10 @@ class Puente(private val act: MainActivity, private val web: WebView) {
         }
     }
 
-    @JavascriptInterface fun dictar(id: String, lang: String) { main.post { dictado.empezar(id, lang) } }
+    @JavascriptInterface fun dictar(id: String, lang: String) {
+        try { ServicioPalabra.instancia?.guardarPerdida() } catch (_: Exception) { }
+        main.post { dictado.empezar(id, lang) }
+    }
     @JavascriptInterface fun pararDictado() { main.post { dictado.parar() } }
     @JavascriptInterface fun cancelarDictado() { main.post { dictado.cancelar() } }
     @JavascriptInterface fun hablar(id: String, texto: String, lang: String) { main.post { voz.hablar(id, texto, lang) } }

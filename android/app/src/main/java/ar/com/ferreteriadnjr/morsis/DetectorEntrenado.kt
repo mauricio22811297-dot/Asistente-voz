@@ -154,7 +154,7 @@ class DetectorEntrenado private constructor(
             val eco = try { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true } else null } catch (_: Exception) { null }
             rec.startRecording()
             val paso = ShortArray(PASO)
-            val historia = ShortArray(TASA * 2)      // últimos 2 s
+            val historia = ShortArray(TASA * 4)      // últimos 4 s
             var pos = 0
             try {
                 while (corriendo) {
